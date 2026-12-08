@@ -1,0 +1,361 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Http\Request;
+
+
+use App\Http\Controllers\Consumer\OnboardingController;
+use App\Http\Controllers\Customer\DashboardController;
+use App\Http\Controllers\Customer\KycController;
+
+use App\Http\Controllers\Customer\NotificationController;
+use App\Http\Controllers\Customer\SavingsChallengeController;
+use App\Http\Controllers\Customer\SavingsEnrollmentController;
+use App\Http\Controllers\Customer\PaymentController;
+use App\Http\Controllers\Customer\PaymentReceiptController;
+use App\Http\Controllers\Customer\SavingsStatementController;
+use App\Http\Controllers\ReceiptVerificationController;
+use App\Http\Controllers\Customer\ProfileController;
+use App\Http\Controllers\Customer\ProfileCorrectionController;
+
+
+
+Route::get('/', function () {
+    return view('welcome');
+});
+
+
+
+Route::middleware(['auth', 'verified'])->group(function () {
+
+    Route::get('/onboarding/profile', [OnboardingController::class, 'create'])
+        ->name('onboarding.profile');
+
+    Route::post('/onboarding/profile', [OnboardingController::class, 'store'])
+        ->name('onboarding.profile.store');
+
+});
+
+
+
+
+Route::get('/dashboard', function () {
+    $user = auth()->user();
+
+    if ($user->hasRole('admin')) {
+        return redirect()->route('admin.dashboard');
+    }
+
+    return app()->call([
+        app(\App\Http\Controllers\Customer\DashboardController::class),
+        'index',
+    ]);
+})->middleware([
+    'auth',
+    'customer.profile.completed',
+])->name('dashboard');
+
+
+
+
+Route::middleware([
+    'auth',
+    'verified',
+    'role:customer',
+    'customer.profile.completed',
+])->group(function () {
+
+    Route::get('/notifications', [
+        NotificationController::class,
+        'index',
+    ])->name('customer.notifications.index');
+
+    Route::patch('/notifications/read-all', [
+        NotificationController::class,
+        'markAllAsRead',
+    ])->name('customer.notifications.read-all');
+
+    Route::patch('/notifications/{notification}/read', [
+        NotificationController::class,
+        'markAsRead',
+    ])->name('customer.notifications.read');
+
+});
+
+
+
+
+Route::middleware([
+    'auth',
+    'verified',
+    'role:customer',
+    'customer.profile.completed',
+])
+->prefix('account')
+->name('customer.')
+->group(function () {
+
+
+    // Route::get('/verification', [KycController::class, 'show'])
+    //     ->name('kyc.show');
+    //
+    // Route::post('/verification', [KycController::class, 'store'])
+    //     ->middleware('throttle:5,60')
+    //     ->name('kyc.store');
+
+
+
+      /*
+     |--------------------------------------------------------------------------
+     | Customer Account Overview
+     |--------------------------------------------------------------------------
+     */
+
+     Route::get('/', [
+         ProfileController::class,
+         'index',
+     ])->name('account.index');
+
+
+     /*
+     |--------------------------------------------------------------------------
+     | Personal Information
+     |--------------------------------------------------------------------------
+     */
+
+     Route::get('/profile', [
+         ProfileController::class,
+         'show',
+     ])->name('profile.show');
+
+     Route::patch('/profile', [
+         ProfileController::class,
+         'update',
+     ])
+         ->middleware([
+             //'customer.eligible',
+             'password.confirm',
+             'throttle:10,1',
+         ])
+         ->name('profile.update');
+
+
+     /*
+     |--------------------------------------------------------------------------
+     | Existing Identity Verification
+     |--------------------------------------------------------------------------
+     */
+
+     Route::get('/verification', [
+         KycController::class,
+         'show',
+     ])->name('kyc.show');
+
+     Route::post('/verification', [
+         KycController::class,
+         'store',
+     ])
+         ->middleware('throttle:5,60')
+         ->name('kyc.store');
+
+
+     /*
+     |--------------------------------------------------------------------------
+     | Correction
+     |--------------------------------------------------------------------------
+     */
+
+
+      Route::get('/corrections', [
+          ProfileCorrectionController::class,
+          'index',
+      ])->name('corrections.index');
+
+      Route::get('/corrections/create', [
+          ProfileCorrectionController::class,
+          'create',
+      ])->name('corrections.create');
+
+      Route::post('/corrections', [
+          ProfileCorrectionController::class,
+          'store',
+      ])
+          ->middleware([
+              'password.confirm',
+              'throttle:5,60',
+          ])
+          ->name('corrections.store');
+
+
+});
+
+Route::middleware([
+    'auth',
+    'verified',
+    'role:customer',
+    'customer.profile.completed',
+])
+->group(function () {
+
+    Route::get('/savings-challenges', [
+        SavingsChallengeController::class, 'index'
+    ])->name('customer.savings-products.index');
+
+    Route::get('/my-savings', [
+        SavingsChallengeController::class, 'mySavings'
+    ])->name('customer.savings.index');
+
+    Route::get('/my-savings/{challenge}', [
+        SavingsChallengeController::class, 'show'
+    ])->name('customer.savings.show');
+
+    Route::get('/payments', [
+      PaymentController::class, 'index'
+    ])->name('customer.payments.index');
+
+    Route::get('/receipts/{receipt}', [
+        PaymentReceiptController::class,
+        'show',
+    ])->name('customer.receipts.show');
+
+    Route::get('/receipts/{receipt}/download', [
+        PaymentReceiptController::class,
+        'download',
+    ])->name('customer.receipts.download');
+
+    Route::get('/savings/{challenge}/statement', [
+        SavingsStatementController::class,
+        'index',
+    ])->name('customer.statements.show');
+
+    Route::get('/savings/{challenge}/statement/download', [
+        SavingsStatementController::class,
+        'download',
+    ])->name('customer.statements.download');
+
+
+
+});
+
+
+
+Route::middleware([
+    'auth',
+    'verified',
+    'role:customer',
+    'customer.profile.completed',
+    'customer.eligible',
+])->group(function () {
+
+
+
+    // Route::post('/savings-challenges/{product}', [
+    //     SavingsChallengeController::class, 'store'
+    // ])->middleware('throttle:10,1')
+    //   ->name('customer.savings.store');
+
+
+      Route::get('/savings-challenges/{product}/create', [
+          SavingsChallengeController::class,
+          'create',
+      ])->name('customer.savings.create');
+
+
+      Route::post('/savings-challenges/{product}/preview', [
+          SavingsEnrollmentController::class,
+          'preview',
+      ])
+          ->middleware('throttle:20,1')
+          ->block(10, 10)
+          ->name('customer.savings.preview');
+
+
+      Route::post('/savings-challenges/{product}/confirm', [
+          SavingsEnrollmentController::class,
+          'confirm',
+      ])
+          ->middleware('throttle:10,1')
+          ->block(10, 10)
+          ->name('customer.savings.confirm');
+
+
+      Route::get('/my-savings/{challenge}/pay', [
+          PaymentController::class, 'create'
+      ])->name('customer.payments.create');
+
+      Route::post('/my-savings/{challenge}/pay', [
+          PaymentController::class, 'store'
+      ])->middleware('throttle:5,1')
+        ->name('customer.payments.store');
+
+
+
+
+});
+
+
+Route::get('/home', function () {
+    return "home";
+})->name('home');
+
+
+Route::get('/verify-receipt/{number}', [
+    ReceiptVerificationController::class,
+    'show',
+])
+    ->middleware('throttle:10,1')
+    ->name('receipts.verify');
+
+
+
+Route::get('/profile/2fa', function () {
+    return view('user.2fa');
+})->name('user.2fa')->middleware(['auth', 'verified']);
+
+
+////////////////////////////////////////////////// EMAIL VERIFICATION START ////////////////////////////////////////////////////////////////
+
+Route::post('/email/verify-code', function (Request $request) {
+    $request->validate(['code' => 'required|string|size:6']);
+    $user = Auth::user();
+
+    if ($request->code !== $user->verification_code || now()->gt($user->code_expires_at)) {
+        return back()->withErrors(['code' => 'Invalid or expired code.']);
+    }
+
+    $user->markEmailAsVerified();
+    $user->forceFill([
+        'verification_code' => null,
+        'code_expires_at' => null
+    ])->save();
+
+    // Fire the default Laravel Verified event if you use event listeners for onboarding/analytics
+    event(new \Illuminate\Auth\Events\Verified($user));
+
+    // Option A: If role-based redirect is preferred (Consumer vs Admin vs Default)
+    if ($user->hasRole('consumer')) {
+        return redirect()->intended(route('dashboard', absolute: false))
+            ->with('success', 'Your email has been verified!');
+    }
+
+    // Option B: Standard intended redirect with default fallback
+    return redirect()->intended(route('dashboard', absolute: false))
+        ->with('success', 'Your email has been verified!');
+
+})->middleware(['auth', 'throttle:verification-attempts'])->name('verification.verify-code');
+
+
+
+// Override Fortify's resend to use our limiter
+Route::post('/email/verification-notification', function (Request $request) {
+    $request->user()->sendEmailVerificationNotification();
+    return back()->with('status', 'verification-link-sent');
+})->middleware(['auth', 'throttle:resend-verification'])->name('verification.send');
+
+Route::get('/email/verify', function () {
+    return view('auth.verify-email');
+})->middleware('auth')->name('verification.notice');
+
+////////////////////////////////////////////////// EMAIL VERIFICATION END ////////////////////////////////////////////////////////////////
