@@ -128,5 +128,23 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
 
+    public function payoutAccounts(): HasMany
+    {
+        return $this->hasMany(
+            CustomerPayoutAccount::class
+        );
+    }
+
+    public function defaultPayoutAccount(): HasOne
+    {
+        return $this->hasOne(
+            CustomerPayoutAccount::class
+        )
+            ->verified()
+            ->where('is_default', true);
+    }
+
+
+
 
 }

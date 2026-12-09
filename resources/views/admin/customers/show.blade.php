@@ -60,6 +60,27 @@
               </a>
 
           @endcan
+
+
+          @can('customer-payout-accounts.view')
+
+              <a href="{{ route(
+                      'admin.payout-accounts.index',
+                      [
+                          'customer_id' => $customer->id,
+                          'status' => 'verified',
+                      ]
+                  ) }}"
+                 class="inline-flex items-center rounded-xl
+                        border px-4 py-3 text-sm font-semibold
+                        text-slate-700">
+
+                  Customer Payout Accounts
+
+              </a>
+
+           @endcan
+
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-6">

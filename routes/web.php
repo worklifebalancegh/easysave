@@ -21,7 +21,7 @@ use App\Http\Controllers\Customer\ProfileController;
 use App\Http\Controllers\Customer\ProfileCorrectionController;
 use App\Http\Controllers\Customer\NextOfKinController;
 use App\Http\Controllers\Customer\BeneficiaryController;
-
+use App\Http\Controllers\Customer\PayoutAccountController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -252,6 +252,60 @@ Route::middleware([
               BeneficiaryController::class,
               'show',
           ])->name('beneficiaries.show');
+
+
+          /*
+          |--------------------------------------------------------------------------
+          | Payout Account
+          |--------------------------------------------------------------------------
+          */
+
+
+          Route::prefix('payout-accounts')
+              ->name('payout-accounts.')
+              ->group(function () {
+
+                  Route::get('/', [
+                      PayoutAccountController::class,
+                      'index',
+                  ])->name('index');
+
+                  Route::middleware([
+                      'customer.eligible',
+                      'password.confirm',
+                  ])->group(function () {
+
+                      Route::get('/create', [
+                          PayoutAccountController::class,
+                          'create',
+                      ])->name('create');
+
+                      Route::post('/', [
+                          PayoutAccountController::class,
+                          'store',
+                      ])
+                          ->middleware('throttle:5,1')
+                          ->name('store');
+
+                      Route::patch('/{account}/default', [
+                          PayoutAccountController::class,
+                          'setDefault',
+                      ])
+                          ->middleware('throttle:5,1')
+                          ->name('default');
+                  });
+
+                  Route::patch('/{account}/deactivate', [
+                      PayoutAccountController::class,
+                      'deactivate',
+                  ])
+                      ->middleware([
+                          'password.confirm',
+                          'throttle:5,1',
+                      ])
+                      ->name('deactivate');
+              });
+
 
 
 

@@ -144,22 +144,6 @@
                 ],
 
                 [
-                    'icon' => '👥',
-                    'title' => 'Next of Kin & Beneficiaries',
-                    'description' =>
-                        'Manage your nominated beneficiaries.',
-                    'route' => null,
-                ],
-
-                [
-                    'icon' => '💳',
-                    'title' => 'Payout Accounts',
-                    'description' =>
-                        'Manage your personal bank and Mobile Money accounts.',
-                    'route' => null,
-                ],
-
-                [
                     'icon' => '📝',
 
                     'title' => 'Profile Corrections',
@@ -170,7 +154,7 @@
 
                     'route' => 'customer.corrections.index',
                 ],
-                
+
                 [
                     'icon' => '👤',
 
@@ -192,6 +176,18 @@
                         . 'your savings allocations.',
 
                     'route' => 'customer.beneficiaries.index',
+                ],
+
+                [
+                    'icon' => '💳',
+
+                    'title' => 'Payout Accounts',
+
+                    'description' =>
+                        'Manage your Mobile Money and bank accounts '
+                        . 'for future savings payouts.',
+
+                    'route' => 'customer.payout-accounts.index',
                 ],
 
             ],

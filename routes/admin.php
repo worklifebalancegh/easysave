@@ -28,6 +28,7 @@ use App\Http\Controllers\Admin\Finance\FinancialAuditController;
 
 use App\Http\Controllers\Admin\ProfileCorrectionController;
 use App\Http\Controllers\Admin\CustomerBeneficiaryController;
+use App\Http\Controllers\Admin\CustomerPayoutAccountController;
 
 
 Route::middleware(['web', 'auth', 'role:admin'])
@@ -119,6 +120,43 @@ Route::middleware(['web', 'auth', 'role:admin'])
                 'password.confirm',
             ])
             ->name('customers.beneficiaries.index');
+
+
+        //Payouts
+        Route::prefix('payout-accounts')
+            ->name('payout-accounts.')
+            ->group(function () {
+
+                Route::get('/', [
+                    CustomerPayoutAccountController::class,
+                    'index',
+                ])
+                    ->middleware(
+                        'permission:customer-payout-accounts.view'
+                    )
+                    ->name('index');
+
+                Route::middleware([
+                    'permission:customer-payout-accounts.view',
+                    'permission:customer-payout-accounts.verify',
+                    'password.confirm',
+                ])->group(function () {
+
+                    Route::get('/{account}', [
+                        CustomerPayoutAccountController::class,
+                        'show',
+                    ])->name('show');
+
+                    Route::post('/{account}/review', [
+                        CustomerPayoutAccountController::class,
+                        'review',
+                    ])
+                        ->middleware('throttle:10,1')
+                        ->name('review');
+                });
+            });
+
+
 
 
          // Audit

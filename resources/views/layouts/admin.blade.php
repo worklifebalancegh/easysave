@@ -129,6 +129,24 @@
 
 
 
+            @can('customer-payout-accounts.view')
+
+                <a href="{{ route('admin.payout-accounts.index') }}"
+                   class="flex items-center gap-3 rounded-xl px-4 py-3
+                          text-sm font-medium
+                          {{ request()->routeIs('admin.payout-accounts.*')
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'text-slate-600 hover:bg-slate-50' }}">
+
+                    <span>Customer Payout Accounts</span>
+
+                </a>
+
+            @endcan
+
+
+
+
 
 
             <div class="space-y-1 px-4 text-sm text-slate-500">

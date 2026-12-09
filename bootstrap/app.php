@@ -33,7 +33,17 @@ return Application::configure(basePath: dirname(__DIR__))
 
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+      
+      $exceptions->dontFlash([
+            'account_identifier',
+            'account_holder_name',
+            'branch_name',
+            'evidence_reference',
+            'notes',
+        ]);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
     })->create();
