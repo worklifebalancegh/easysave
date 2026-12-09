@@ -47,6 +47,11 @@ class CustomerProfile extends Model
         // Profile image
         'profile_image',
         'profile_image_urlid',
+
+        //Next of Kin
+        'next_of_kin_relationship',
+        'next_of_kin_address',
+        'next_of_kin_updated_at',
     ];
 
     protected $hidden = [
@@ -64,6 +69,9 @@ class CustomerProfile extends Model
             // Automatically encrypt and decrypt the Ghana Card number.
             'ghana_card_number' => 'encrypted',
             'kyc_consented_at' => 'datetime',
+
+            'next_of_kin_address' => 'encrypted',
+            'next_of_kin_updated_at' => 'datetime',
         ];
     }
 
@@ -132,6 +140,14 @@ class CustomerProfile extends Model
         return $this->hasMany(
             ProfileCorrectionRequest::class
         );
+    }
+
+    public function hasNextOfKin(): bool
+    {
+        return filled($this->emergency_contact_name)
+            && filled($this->emergency_contact_phone)
+            && filled($this->next_of_kin_relationship)
+            && $this->next_of_kin_updated_at !== null;
     }
 
 }

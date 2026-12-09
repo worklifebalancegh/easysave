@@ -85,6 +85,8 @@ class AdminPermissionSeeder extends Seeder
 
               'profile-corrections.view',
               'profile-corrections.review',
+
+              'customer-beneficiaries.view',
          ];
 
          $createdPermissions = [];

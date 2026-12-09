@@ -113,4 +113,20 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
 
+    public function beneficiaryNominations(): HasMany
+    {
+        return $this->hasMany(
+            BeneficiaryNomination::class
+        );
+    }
+
+    public function currentBeneficiaryNomination(): HasOne
+    {
+        return $this->hasOne(
+            BeneficiaryNomination::class
+        )->ofMany('version', 'max');
+    }
+
+
+
 }

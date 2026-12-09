@@ -37,6 +37,29 @@
                     </div>
                 @endforeach
             </dl>
+
+
+
+
+
+        </section>
+
+        <section>
+          @can('customer-beneficiaries.view')
+
+              <a href="{{ route(
+                      'admin.customers.beneficiaries.index',
+                      $customer
+                  ) }}"
+                 class="inline-flex items-center rounded-xl
+                        border px-4 py-3 text-sm font-semibold
+                        text-slate-700 hover:bg-slate-50">
+
+                  Next of Kin &amp; Beneficiaries
+
+              </a>
+
+          @endcan
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-6">

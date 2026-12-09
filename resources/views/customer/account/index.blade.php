@@ -158,7 +158,7 @@
                         'Manage your personal bank and Mobile Money accounts.',
                     'route' => null,
                 ],
-                
+
                 [
                     'icon' => '📝',
 
@@ -169,6 +169,29 @@
                         . 'or verified personal information.',
 
                     'route' => 'customer.corrections.index',
+                ],
+                
+                [
+                    'icon' => '👤',
+
+                    'title' => 'Next of Kin',
+
+                    'description' =>
+                        'Register or update your trusted contact.',
+
+                    'route' => 'customer.next-of-kin.edit',
+                ],
+
+                [
+                    'icon' => '👥',
+
+                    'title' => 'My Beneficiaries',
+
+                    'description' =>
+                        'Nominate beneficiaries and manage '
+                        . 'your savings allocations.',
+
+                    'route' => 'customer.beneficiaries.index',
                 ],
 
             ],

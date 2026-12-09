@@ -19,7 +19,8 @@ use App\Http\Controllers\Customer\SavingsStatementController;
 use App\Http\Controllers\ReceiptVerificationController;
 use App\Http\Controllers\Customer\ProfileController;
 use App\Http\Controllers\Customer\ProfileCorrectionController;
-
+use App\Http\Controllers\Customer\NextOfKinController;
+use App\Http\Controllers\Customer\BeneficiaryController;
 
 
 Route::get('/', function () {
@@ -187,6 +188,71 @@ Route::middleware([
               'throttle:5,60',
           ])
           ->name('corrections.store');
+
+
+     /*
+     |--------------------------------------------------------------------------
+     | Next of Kin & Beneficiary
+     |--------------------------------------------------------------------------
+     */
+
+      Route::get('/next-of-kin', [
+          NextOfKinController::class,
+          'edit',
+      ])->name('next-of-kin.edit');
+
+      Route::patch('/next-of-kin', [
+          NextOfKinController::class,
+          'update',
+      ])
+          ->middleware([
+              'password.confirm',
+              'throttle:5,1',
+          ])
+          ->name('next-of-kin.update');
+
+
+          Route::get('/beneficiaries', [
+              BeneficiaryController::class,
+              'index',
+          ])->name('beneficiaries.index');
+
+
+          Route::middleware('customer.eligible')
+              ->group(function () {
+
+                  Route::get('/beneficiaries/create', [
+                      BeneficiaryController::class,
+                      'create',
+                  ])->name('beneficiaries.create');
+
+                  Route::post('/beneficiaries', [
+                      BeneficiaryController::class,
+                      'store',
+                  ])
+                      ->middleware([
+                          'password.confirm',
+                          'throttle:5,1',
+                      ])
+                      ->name('beneficiaries.store');
+
+                  Route::post('/beneficiaries/revoke', [
+                      BeneficiaryController::class,
+                      'revoke',
+                  ])
+                      ->middleware([
+                          'password.confirm',
+                          'throttle:5,1',
+                      ])
+                      ->name('beneficiaries.revoke');
+          });
+
+
+          Route::get('/beneficiaries/{nomination}', [
+              BeneficiaryController::class,
+              'show',
+          ])->name('beneficiaries.show');
+
 
 
 });

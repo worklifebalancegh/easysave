@@ -27,6 +27,8 @@ use App\Http\Controllers\Admin\Finance\ExternalReconciliationController;
 use App\Http\Controllers\Admin\Finance\FinancialAuditController;
 
 use App\Http\Controllers\Admin\ProfileCorrectionController;
+use App\Http\Controllers\Admin\CustomerBeneficiaryController;
+
 
 Route::middleware(['web', 'auth', 'role:admin'])
     ->prefix('admin')
@@ -105,6 +107,18 @@ Route::middleware(['web', 'auth', 'role:admin'])
                 'throttle:20,1',
             ])
             ->name('profile-corrections.review');
+
+
+        //Beneficiary
+        Route::get('/customers/{customer}/beneficiaries', [
+            CustomerBeneficiaryController::class,
+            'index',
+        ])
+            ->middleware([
+                'permission:customer-beneficiaries.view',
+                'password.confirm',
+            ])
+            ->name('customers.beneficiaries.index');
 
 
          // Audit
