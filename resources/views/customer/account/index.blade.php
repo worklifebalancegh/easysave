@@ -196,18 +196,26 @@
 
                 [
                     'icon' => '📄',
-                    'title' => 'My Documents',
+
+                    'title' => 'Documents & Agreements',
+
                     'description' =>
-                        'Access savings agreements, receipts and statements.',
-                    'route' => null,
+                        'View and download your savings agreements, '
+                        . 'receipts and financial statements.',
+
+                    'route' => 'customer.documents.index',
                 ],
 
                 [
-                    'icon' => '🔒',
+                    'icon' => '🔐',
+
                     'title' => 'Account Security',
+
                     'description' =>
-                        'Manage your password and account protection.',
-                    'route' => null,
+                        'Manage your password, two-factor '
+                        . 'authentication and login sessions.',
+
+                    'route' => 'customer.security.index',
                 ],
 
                 [

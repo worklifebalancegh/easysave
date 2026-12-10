@@ -10,10 +10,36 @@ class SavingsChallengeAcceptance extends Model
     //
     protected $guarded = ['*'];
 
+    protected $hidden = [
+        'ip_address',
+        'user_agent',
+    ];
+
     protected function casts(): array
     {
         return ['accepted_at' => 'datetime'];
     }
+
+
+    protected static function booted(): void
+    {
+        static::updating(function () {
+
+            throw new \LogicException(
+                'Savings agreement acceptance records '
+                . 'cannot be modified.'
+            );
+        });
+
+        static::deleting(function () {
+
+            throw new \LogicException(
+                'Savings agreement acceptance records '
+                . 'cannot be deleted.'
+            );
+        });
+    }
+
 
     public function challenge(): BelongsTo
     {
@@ -30,5 +56,5 @@ class SavingsChallengeAcceptance extends Model
             'savings_product_agreement_id'
         );
     }
-    
+
 }

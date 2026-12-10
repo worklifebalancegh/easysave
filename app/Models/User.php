@@ -53,6 +53,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'code_sent_at' => 'datetime',
             'last_login_at' => 'datetime',
             'account_approved_at' => 'datetime',
+            'two_factor_confirmed_at' => 'datetime',
+            'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
         ];
     }
 
@@ -64,12 +67,24 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'verification_code',
+        'code_expires_at',
+        'code_sent_at',
     ];
+
+    public function hasConfirmedTwoFactorAuthentication(): bool
+    {
+        return filled($this->two_factor_secret)
+            && $this->two_factor_confirmed_at !== null;
+    }
 
     // Send email verification code
     public function sendEmailVerificationNotification()
     {
-        $code = rand(100000, 999999);
+        //$code = rand(100000, 999999);
+        $code = (string) random_int(100000, 999999);
 
         $this->forceFill([
             'verification_code' => $code,
@@ -142,6 +157,13 @@ class User extends Authenticatable implements MustVerifyEmail
         )
             ->verified()
             ->where('is_default', true);
+    }
+
+    public function securityEvents(): HasMany
+    {
+        return $this->hasMany(
+            AccountSecurityEvent::class
+        );
     }
 
 

@@ -119,6 +119,24 @@
 
         </a>
 
+
+      @if($challenge->acceptance)
+
+          <a href="{{ route(
+                  'customer.documents.agreements.show',
+                  $challenge->acceptance
+              ) }}"
+             class="inline-flex items-center rounded-xl
+                    border bg-white px-4 py-3
+                    text-sm font-semibold text-slate-700">
+
+              View Savings Agreement
+
+          </a>
+
+      @endif
+
+
     </div>
 
 

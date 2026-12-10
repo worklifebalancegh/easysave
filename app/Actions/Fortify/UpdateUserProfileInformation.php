@@ -23,6 +23,17 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
 
         if ($user->hasRole('customer')) {
 
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'email' =>
+                    'Customer profile and contact information '
+                    . 'must be updated through the approved '
+                    . 'profile correction process.',
+            ]);
+        }
+
+
+        if ($user->hasRole('customer')) {
+
             throw ValidationException::withMessages([
                 'profile' =>
                     'Please use your EasySaveGH account settings '

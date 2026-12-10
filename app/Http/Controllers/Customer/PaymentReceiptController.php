@@ -3,99 +3,50 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\PaymentReceipt;
-use Barryvdh\DomPDF\Facade\Pdf;
 use App\Services\Finance\PaymentReceiptService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
 
 class PaymentReceiptController extends Controller
 {
     //
-    // public function show(Request $request, PaymentReceipt $receipt)
-    // {
-    //     $receipt->load([
-    //         'payment.challenge',
-    //         'payment.allocations.schedule',
-    //         'payment.reconciliation.walletTransaction',
-    //     ]);
-    //
-    //     abort_unless(
-    //         $receipt->payment->user_id === $request->user()->id,
-    //         404
-    //     );
-    //
-    //     abort_unless(
-    //         $receipt->payment->status === 'approved',
-    //         404
-    //     );
-    //
-    //     return view('customer.receipts.show', compact('receipt'));
-    // }
-
     public function show(
         Request $request,
         PaymentReceipt $receipt,
         PaymentReceiptService $receiptService
     ) {
+
+        $this->authorizeReceipt($request, $receipt);
+
         $receipt->load([
             'payment.challenge',
             'payment.allocations.schedule',
             'payment.reconciliation.walletTransaction',
         ]);
 
-        abort_unless(
-            $receipt->payment->user_id === $request->user()->id,
-            404
-        );
+        $verificationUrl = $receiptService
+            ->verificationUrl($receipt);
 
-        abort_unless(
-            $receipt->payment->status === 'approved',
-            404
-        );
-
-        $verificationUrl = $receiptService->verificationUrl($receipt);
-
-        return view('customer.receipts.show', compact(
-            'receipt',
-            'verificationUrl'
-        ));
+        return response()
+            ->view(
+                'customer.receipts.show',
+                compact('receipt', 'verificationUrl')
+            )
+            ->header(
+                'Cache-Control',
+                'no-store, private'
+            );
     }
-
-    // public function download(
-    //     Request $request,
-    //     PaymentReceipt $receipt
-    // ) {
-    //     $receipt->load([
-    //         'payment.customer',
-    //         'payment.challenge',
-    //         'payment.allocations.schedule',
-    //         'payment.reconciliation.walletTransaction',
-    //     ]);
-    //
-    //     abort_unless(
-    //         $receipt->payment->user_id === $request->user()->id,
-    //         404
-    //     );
-    //
-    //     abort_unless(
-    //         $receipt->payment->status === 'approved',
-    //         404
-    //     );
-    //
-    //     $pdf = Pdf::loadView('pdf.payment-receipt', [
-    //         'receipt' => $receipt,
-    //     ])->setPaper('a4');
-    //
-    //     return $pdf->download(
-    //         $receipt->receipt_number . '.pdf'
-    //     );
-    // }
 
     public function download(
         Request $request,
         PaymentReceipt $receipt,
         PaymentReceiptService $receiptService
     ) {
+
+        $this->authorizeReceipt($request, $receipt);
+
         $receipt->load([
             'payment.customer',
             'payment.challenge',
@@ -103,26 +54,59 @@ class PaymentReceiptController extends Controller
             'payment.reconciliation.walletTransaction',
         ]);
 
-        abort_unless(
-            $receipt->payment->user_id === $request->user()->id,
-            404
-        );
+        $verificationUrl = $receiptService
+            ->verificationUrl($receipt);
 
-        abort_unless(
-            $receipt->payment->status === 'approved',
-            404
-        );
+        $pdf = Pdf::loadView(
+            'pdf.payment-receipt',
+            compact('receipt', 'verificationUrl')
+        )->setPaper('a4');
 
-        $verificationUrl = $receiptService->verificationUrl($receipt);
-
-        $pdf = Pdf::loadView('pdf.payment-receipt', [
-            'receipt' => $receipt,
-            'verificationUrl' => $verificationUrl,
-        ])->setPaper('a4');
-
-        return $pdf->download(
+        $response = $pdf->download(
             $receipt->receipt_number . '.pdf'
         );
+
+        $response->headers->set(
+            'Cache-Control',
+            'no-store, private'
+        );
+
+        return $response;
     }
+
+    private function authorizeReceipt(
+        Request $request,
+        PaymentReceipt $receipt
+    ): void {
+
+        $receipt->loadMissing('payment.challenge');
+
+        $customerId = (int) $request->user()->id;
+
+        abort_unless(
+            $receipt->payment
+
+            && $receipt->payment->challenge
+
+            && (int) $receipt->payment->user_id
+                === $customerId
+
+            && (int) $receipt->payment->challenge->user_id
+                === $customerId,
+
+            404
+        );
+
+        abort_unless(
+            $receipt->payment->status === 'approved'
+
+            && $receipt->status === 'issued'
+
+            && $receipt->voided_at === null,
+
+            404
+        );
+    }
+    
 
 }

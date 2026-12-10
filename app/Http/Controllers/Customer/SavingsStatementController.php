@@ -40,10 +40,15 @@ class SavingsStatementController extends Controller
            $to
        );
 
-       return view('customer.statements.show', compact(
-           'statement',
-           'challenge'
-       ));
+       return response()
+           ->view(
+               'customer.statements.show',
+               compact('statement', 'challenge')
+           )
+           ->header(
+               'Cache-Control',
+               'no-store, private'
+           );
    }
 
    public function download(
@@ -73,18 +78,27 @@ class SavingsStatementController extends Controller
            'statement' => $statement,
        ])->setPaper('a4');
 
-       return $pdf->download(
+       $response = $pdf->download(
            'EasySaveGH-Statement-' .
            $challenge->challenge_code . '.pdf'
        );
+
+       $response->headers->set(
+           'Cache-Control',
+           'no-store, private'
+       );
+
+       return $response;
    }
 
    private function authorizeChallenge(
        Request $request,
        SavingsChallenge $challenge
    ): void {
+
        abort_unless(
-           $challenge->user_id === $request->user()->id,
+           (int) $challenge->user_id
+               === (int) $request->user()->id,
            404
        );
    }

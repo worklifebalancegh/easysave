@@ -22,6 +22,9 @@ use App\Http\Controllers\Customer\ProfileCorrectionController;
 use App\Http\Controllers\Customer\NextOfKinController;
 use App\Http\Controllers\Customer\BeneficiaryController;
 use App\Http\Controllers\Customer\PayoutAccountController;
+use App\Http\Controllers\Customer\DocumentController;
+use App\Http\Controllers\Customer\SecurityController;
+
 
 Route::get('/', function () {
     return view('welcome');
@@ -92,6 +95,9 @@ Route::middleware([
     'auth',
     'verified',
     'role:customer',
+    'force_password_change',
+    'is_active',
+    //'auth.session',
     'customer.profile.completed',
 ])
 ->prefix('account')
@@ -265,46 +271,108 @@ Route::middleware([
               ->name('payout-accounts.')
               ->group(function () {
 
-                  Route::get('/', [
+              Route::get('/', [
+                  PayoutAccountController::class,
+                  'index',
+              ])->name('index');
+
+              Route::middleware([
+                  'customer.eligible',
+                  'password.confirm',
+              ])->group(function () {
+
+                  Route::get('/create', [
                       PayoutAccountController::class,
+                      'create',
+                  ])->name('create');
+
+                  Route::post('/', [
+                      PayoutAccountController::class,
+                      'store',
+                  ])
+                      ->middleware('throttle:5,1')
+                      ->name('store');
+
+                  Route::patch('/{account}/default', [
+                      PayoutAccountController::class,
+                      'setDefault',
+                  ])
+                      ->middleware('throttle:5,1')
+                      ->name('default');
+              });
+
+              Route::patch('/{account}/deactivate', [
+                  PayoutAccountController::class,
+                  'deactivate',
+              ])
+                  ->middleware([
+                      'password.confirm',
+                      'throttle:5,1',
+                  ])
+                  ->name('deactivate');
+          });
+
+          /*
+          |--------------------------------------------------------------------------
+          | Document
+          |--------------------------------------------------------------------------
+          */
+
+          Route::prefix('documents')
+              ->name('documents.')
+              ->group(function () {
+
+                  Route::get('/', [
+                      DocumentController::class,
                       'index',
                   ])->name('index');
 
-                  Route::middleware([
-                      'customer.eligible',
-                      'password.confirm',
-                  ])->group(function () {
+                  Route::get('/agreements/{acceptance}', [
+                      DocumentController::class,
+                      'showAgreement',
+                  ])->name('agreements.show');
 
-                      Route::get('/create', [
-                          PayoutAccountController::class,
-                          'create',
-                      ])->name('create');
-
-                      Route::post('/', [
-                          PayoutAccountController::class,
-                          'store',
-                      ])
-                          ->middleware('throttle:5,1')
-                          ->name('store');
-
-                      Route::patch('/{account}/default', [
-                          PayoutAccountController::class,
-                          'setDefault',
-                      ])
-                          ->middleware('throttle:5,1')
-                          ->name('default');
-                  });
-
-                  Route::patch('/{account}/deactivate', [
-                      PayoutAccountController::class,
-                      'deactivate',
+                  Route::get('/agreements/{acceptance}/download', [
+                      DocumentController::class,
+                      'downloadAgreement',
                   ])
-                      ->middleware([
-                          'password.confirm',
-                          'throttle:5,1',
-                      ])
-                      ->name('deactivate');
-              });
+                      ->middleware('throttle:20,1')
+                      ->name('agreements.download');
+            });
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Acount Security
+            |--------------------------------------------------------------------------
+            */
+
+
+            Route::prefix('security')
+                ->name('security.')
+                ->group(function () {
+
+                    Route::get('/', [
+                        SecurityController::class,
+                        'index',
+                    ])->name('index');
+
+                    Route::get('/two-factor', [
+                        SecurityController::class,
+                        'twoFactor',
+                    ])
+                        ->middleware('password.confirm')
+                        ->name('two-factor');
+
+                    Route::delete('/sessions', [
+                        SecurityController::class,
+                        'revokeOtherSessions',
+                    ])
+                        ->middleware('throttle:5,1')
+                        ->name('sessions.destroy');
+            });
+
+
 
 
 
@@ -314,7 +382,9 @@ Route::middleware([
 Route::middleware([
     'auth',
     'verified',
+    'is_active',
     'role:customer',
+    'force_password_change',
     'customer.profile.completed',
 ])
 ->group(function () {
@@ -430,19 +500,77 @@ Route::get('/verify-receipt/{number}', [
 
 
 
+// Route::get('/profile/2fa', function () {
+//     return view('user.2fa');
+// })->name('user.2fa')->middleware(['auth', 'verified']);
+
+////////////////////////////////////////////////// 2FA ////////////////////////////////////////////////////////////////
+
 Route::get('/profile/2fa', function () {
-    return view('user.2fa');
-})->name('user.2fa')->middleware(['auth', 'verified']);
+
+    abort_unless(
+        auth()->user()->hasRole('customer'),
+        403
+    );
+
+    return redirect()
+        ->route('customer.security.two-factor');
+
+})
+    ->name('user.2fa')
+    ->middleware(['auth', 'verified']);
 
 
 ////////////////////////////////////////////////// EMAIL VERIFICATION START ////////////////////////////////////////////////////////////////
+
+// Route::post('/email/verify-code', function (Request $request) {
+//     $request->validate(['code' => 'required|string|size:6']);
+//     $user = Auth::user();
+//
+//     if ($request->code !== $user->verification_code || now()->gt($user->code_expires_at)) {
+//         return back()->withErrors(['code' => 'Invalid or expired code.']);
+//     }
+//
+//     $user->markEmailAsVerified();
+//     $user->forceFill([
+//         'verification_code' => null,
+//         'code_expires_at' => null
+//     ])->save();
+//
+//     // Fire the default Laravel Verified event if you use event listeners for onboarding/analytics
+//     event(new \Illuminate\Auth\Events\Verified($user));
+//
+//     // Option A: If role-based redirect is preferred (Consumer vs Admin vs Default)
+//     if ($user->hasRole('consumer')) {
+//         return redirect()->intended(route('dashboard', absolute: false))
+//             ->with('success', 'Your email has been verified!');
+//     }
+//
+//     // Option B: Standard intended redirect with default fallback
+//     return redirect()->intended(route('dashboard', absolute: false))
+//         ->with('success', 'Your email has been verified!');
+//
+// })->middleware(['auth', 'throttle:verification-attempts'])->name('verification.verify-code');
+
 
 Route::post('/email/verify-code', function (Request $request) {
     $request->validate(['code' => 'required|string|size:6']);
     $user = Auth::user();
 
-    if ($request->code !== $user->verification_code || now()->gt($user->code_expires_at)) {
-        return back()->withErrors(['code' => 'Invalid or expired code.']);
+    if (
+        blank($user->verification_code)
+        || !$user->code_expires_at
+        || now()->greaterThanOrEqualTo(
+            $user->code_expires_at
+        )
+        || !hash_equals(
+            (string) $user->verification_code,
+            (string) $request->input('code')
+        )
+    ) {
+        return back()->withErrors([
+            'code' => 'Invalid or expired code.',
+        ]);
     }
 
     $user->markEmailAsVerified();

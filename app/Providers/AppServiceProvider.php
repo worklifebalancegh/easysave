@@ -13,6 +13,16 @@ use Illuminate\Auth\Events\Login;
 use App\Listeners\UpdateLastLoginDetails;
 use Illuminate\Support\Facades\View;
 
+
+use App\Models\User;
+use App\Services\Security\AccountSecurityService;
+use Illuminate\Auth\Events\PasswordReset;
+use Laravel\Fortify\Events\TwoFactorAuthenticationEnabled;
+use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
+use Laravel\Fortify\Events\RecoveryCodesGenerated;
+
+
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -56,6 +66,56 @@ class AppServiceProvider extends ServiceProvider
             Login::class,
             UpdateLastLoginDetails::class
         );
+
+        //Account Security
+        $securityEvents = [
+            Login::class =>
+                'login_successful',
+
+            PasswordReset::class =>
+                'password_reset',
+
+            TwoFactorAuthenticationEnabled::class =>
+                'two_factor_setup_started',
+
+            TwoFactorAuthenticationConfirmed::class =>
+                'two_factor_confirmed',
+
+            TwoFactorAuthenticationDisabled::class =>
+                'two_factor_disabled',
+
+            RecoveryCodesGenerated::class =>
+                'recovery_codes_regenerated',
+        ];
+
+        foreach ($securityEvents as $eventClass => $eventName) {
+
+            if (!class_exists($eventClass)) {
+                continue;
+            }
+
+            Event::listen(
+                $eventClass,
+                function ($event) use ($eventName) {
+
+                    $user = $event->user ?? null;
+
+                    if (!$user instanceof User) {
+                        return;
+                    }
+
+                    app(AccountSecurityService::class)
+                        ->recordSafely(
+                            $user,
+                            $eventName,
+                            app()->runningInConsole()
+                                ? null
+                                : request()
+                        );
+                }
+            );
+        }
+
 
     }
 }
