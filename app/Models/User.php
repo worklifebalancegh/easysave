@@ -166,6 +166,20 @@ class User extends Authenticatable implements MustVerifyEmail
         );
     }
 
+    public function communicationPreference(): HasOne
+    {
+        return $this->hasOne(
+            CommunicationPreference::class
+        );
+    }
+
+    public function communicationConsentEvents(): HasMany
+    {
+        return $this->hasMany(
+            CommunicationConsentEvent::class
+        );
+    }
+
 
 
 

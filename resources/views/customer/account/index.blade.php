@@ -227,6 +227,18 @@
                 ],
 
                 [
+                    'icon' => '🔔',
+
+                    'title' => 'Communication Preferences',
+
+                    'description' =>
+                        'Manage savings reminders, email, SMS, '
+                        . 'WhatsApp and promotional communications.',
+
+                    'route' => 'customer.communication.index',
+                ],
+
+                [
                     'icon' => '💬',
                     'title' => 'Help & Support',
                     'description' =>

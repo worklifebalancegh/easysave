@@ -24,7 +24,7 @@ use App\Http\Controllers\Customer\BeneficiaryController;
 use App\Http\Controllers\Customer\PayoutAccountController;
 use App\Http\Controllers\Customer\DocumentController;
 use App\Http\Controllers\Customer\SecurityController;
-
+use App\Http\Controllers\Customer\CommunicationPreferenceController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -64,10 +64,40 @@ Route::get('/dashboard', function () {
 
 
 
+// Route::middleware([
+//   'auth',
+//   'verified',
+//   'role:customer',
+//   'is_active',
+//   'force_password_change',
+//   'customer.profile.completed',
+// ])->group(function () {
+//
+//     Route::get('/notifications', [
+//         NotificationController::class,
+//         'index',
+//     ])->name('customer.notifications.index');
+//
+//     Route::patch('/notifications/read-all', [
+//         NotificationController::class,
+//         'markAllAsRead',
+//     ])->name('customer.notifications.read-all');
+//
+//     Route::patch('/notifications/{notification}/read', [
+//         NotificationController::class,
+//         'markAsRead',
+//     ])->name('customer.notifications.read');
+//
+// });
+
+
+////////////////////////////////////////// NOTIFICATION //////////////////////////
 Route::middleware([
     'auth',
     'verified',
     'role:customer',
+    'is_active',
+    'force_password_change',
     'customer.profile.completed',
 ])->group(function () {
 
@@ -79,18 +109,22 @@ Route::middleware([
     Route::patch('/notifications/read-all', [
         NotificationController::class,
         'markAllAsRead',
-    ])->name('customer.notifications.read-all');
+    ])
+        ->middleware('throttle:20,1')
+        ->name('customer.notifications.read-all');
 
     Route::patch('/notifications/{notification}/read', [
         NotificationController::class,
         'markAsRead',
-    ])->name('customer.notifications.read');
-
+    ])
+        ->middleware('throttle:60,1')
+        ->name('customer.notifications.read');
 });
 
 
 
 
+////////////////////////////////////////// ACCOUNT SERVICES //////////////////////////
 Route::middleware([
     'auth',
     'verified',
@@ -373,6 +407,31 @@ Route::middleware([
             });
 
 
+            /*
+            |--------------------------------------------------------------------------
+            | Communication
+            |--------------------------------------------------------------------------
+            */
+
+            Route::prefix('communication')
+                ->name('communication.')
+                ->group(function () {
+
+                    Route::get('/', [
+                        CommunicationPreferenceController::class,
+                        'index',
+                    ])->name('index');
+
+                    Route::patch('/', [
+                        CommunicationPreferenceController::class,
+                        'update',
+                    ])
+                        ->middleware('throttle:10,1')
+                        ->name('update');
+            });
+
+
+
 
 
 
@@ -522,36 +581,6 @@ Route::get('/profile/2fa', function () {
 
 
 ////////////////////////////////////////////////// EMAIL VERIFICATION START ////////////////////////////////////////////////////////////////
-
-// Route::post('/email/verify-code', function (Request $request) {
-//     $request->validate(['code' => 'required|string|size:6']);
-//     $user = Auth::user();
-//
-//     if ($request->code !== $user->verification_code || now()->gt($user->code_expires_at)) {
-//         return back()->withErrors(['code' => 'Invalid or expired code.']);
-//     }
-//
-//     $user->markEmailAsVerified();
-//     $user->forceFill([
-//         'verification_code' => null,
-//         'code_expires_at' => null
-//     ])->save();
-//
-//     // Fire the default Laravel Verified event if you use event listeners for onboarding/analytics
-//     event(new \Illuminate\Auth\Events\Verified($user));
-//
-//     // Option A: If role-based redirect is preferred (Consumer vs Admin vs Default)
-//     if ($user->hasRole('consumer')) {
-//         return redirect()->intended(route('dashboard', absolute: false))
-//             ->with('success', 'Your email has been verified!');
-//     }
-//
-//     // Option B: Standard intended redirect with default fallback
-//     return redirect()->intended(route('dashboard', absolute: false))
-//         ->with('success', 'Your email has been verified!');
-//
-// })->middleware(['auth', 'throttle:verification-attempts'])->name('verification.verify-code');
-
 
 Route::post('/email/verify-code', function (Request $request) {
     $request->validate(['code' => 'required|string|size:6']);

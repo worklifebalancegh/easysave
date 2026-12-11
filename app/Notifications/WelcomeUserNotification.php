@@ -33,16 +33,65 @@ class WelcomeUserNotification extends Notification
     /**
      * Get the mail representation of the notification.
      */
+    // public function toMail(object $notifiable): MailMessage
+    // {
+    //     return (new MailMessage)
+    //         ->subject('Welcome to, ' . config('app.name'))
+    //         ->greeting('Hello ' . $notifiable->name . '!')
+    //         ->line('Thank you for creating an account with us. We are excited to have you on board!')
+    //         ->line('Browse our products, view project portfolios, and get to know more about us.')
+    //         ->action('Explore Offers', url('/'))
+    //         ->line('If you have any questions, feel free to reply to this email.');
+    // }
+
+
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Welcome to, ' . config('app.name'))
-            ->greeting('Hello ' . $notifiable->name . '!')
-            ->line('Thank you for creating an account with us. We are excited to have you on board!')
-            ->line('Browse our products, view project portfolios, and get to know more about us.')
-            ->action('Explore Offers', url('/'))
-            ->line('If you have any questions, feel free to reply to this email.');
+
+            ->subject('Welcome to EasySaveGH')
+
+            ->greeting(
+                'Hello ' . $notifiable->name . '!'
+            )
+
+            ->line(
+                'Welcome to EasySaveGH. '
+                . 'We are pleased to have you join '
+                . 'our savings community.'
+            )
+
+            ->line(
+                'EasySaveGH helps you build consistent '
+                . 'savings habits through structured '
+                . 'and flexible savings challenges.'
+            )
+
+            ->line(
+                'Complete your account setup and identity '
+                . 'verification to get started.'
+            )
+
+            ->action(
+                'Access My Account',
+                route('dashboard')
+            )
+
+            ->line(
+                'You can manage optional savings reminders '
+                . 'and promotional communications from '
+                . 'your account settings.'
+            )
+
+            ->line(
+                'For your security, EasySaveGH will never '
+                . 'ask for your password, Mobile Money PIN '
+                . 'or authentication codes.'
+            )
+
+            ->salutation('The EasySaveGH Team');
     }
+
 
     /**
      * Get the array representation of the notification.

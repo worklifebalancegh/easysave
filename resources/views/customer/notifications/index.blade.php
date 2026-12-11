@@ -19,6 +19,17 @@
             </p>
         </div>
 
+
+<a href="{{ route('customer.communication.index') }}"
+   class="inline-flex items-center rounded-xl
+          border bg-white px-4 py-2
+          text-sm font-semibold text-slate-700">
+
+    Notification Preferences
+
+</a>
+
+
         <form method="POST"
               action="{{ route('customer.notifications.read-all') }}">
             @csrf
