@@ -239,11 +239,15 @@
                 ],
 
                 [
-                    'icon' => '💬',
+                    'icon' => '🎧',
+
                     'title' => 'Help & Support',
+
                     'description' =>
-                        'Request assistance with your account.',
-                    'route' => null,
+                        'Get assistance, report issues and track '
+                        . 'your support requests.',
+
+                    'route' => 'customer.support.index',
                 ],
 
             ],

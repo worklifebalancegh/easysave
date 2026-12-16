@@ -294,7 +294,7 @@
                 </a>
 
                 <a
-                    href="{{ url('/support') }}"
+                    href="{{ route('customer.support.index') }}"
                     class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50"
                 >
                     <span>💬</span>

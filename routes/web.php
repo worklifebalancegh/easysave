@@ -25,6 +25,7 @@ use App\Http\Controllers\Customer\PayoutAccountController;
 use App\Http\Controllers\Customer\DocumentController;
 use App\Http\Controllers\Customer\SecurityController;
 use App\Http\Controllers\Customer\CommunicationPreferenceController;
+use App\Http\Controllers\Customer\SupportTicketController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -52,6 +53,16 @@ Route::get('/dashboard', function () {
         return redirect()->route('admin.dashboard');
     }
 
+    // if (
+    // auth()->user()->hasAnyRole([
+    //     'support_officer',
+    //     'support_manager',
+    //     ])
+    //     && auth()->user()->can('support.tickets.view')
+    // ) {
+    //     return redirect()->route('admin.support.index');
+    // }
+
     return app()->call([
         app(\App\Http\Controllers\Customer\DashboardController::class),
         'index',
@@ -60,6 +71,8 @@ Route::get('/dashboard', function () {
     'auth',
     'customer.profile.completed',
 ])->name('dashboard');
+
+
 
 
 
@@ -135,8 +148,8 @@ Route::middleware([
     'customer.profile.completed',
 ])
 ->prefix('account')
-->name('customer.')
-->group(function () {
+  ->name('customer.')
+    ->group(function () {
 
 
     // Route::get('/verification', [KycController::class, 'show'])
@@ -147,296 +160,348 @@ Route::middleware([
     //     ->name('kyc.store');
 
 
+    /*
+    |--------------------------------------------------------------------------
+    | Customer Account Overview
+    |--------------------------------------------------------------------------
+    */
 
-      /*
-     |--------------------------------------------------------------------------
-     | Customer Account Overview
-     |--------------------------------------------------------------------------
-     */
-
-     Route::get('/', [
-         ProfileController::class,
-         'index',
-     ])->name('account.index');
-
-
-     /*
-     |--------------------------------------------------------------------------
-     | Personal Information
-     |--------------------------------------------------------------------------
-     */
-
-     Route::get('/profile', [
-         ProfileController::class,
-         'show',
-     ])->name('profile.show');
-
-     Route::patch('/profile', [
-         ProfileController::class,
-         'update',
-     ])
-         ->middleware([
-             //'customer.eligible',
-             'password.confirm',
-             'throttle:10,1',
-         ])
-         ->name('profile.update');
+    Route::get('/', [
+      ProfileController::class,
+      'index',
+      ])->name('account.index');
 
 
-     /*
-     |--------------------------------------------------------------------------
-     | Existing Identity Verification
-     |--------------------------------------------------------------------------
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | Personal Information
+    |--------------------------------------------------------------------------
+    */
 
-     Route::get('/verification', [
-         KycController::class,
-         'show',
-     ])->name('kyc.show');
+    Route::get('/profile', [
+      ProfileController::class,
+      'show',
+      ])->name('profile.show');
 
-     Route::post('/verification', [
-         KycController::class,
-         'store',
-     ])
-         ->middleware('throttle:5,60')
-         ->name('kyc.store');
-
-
-     /*
-     |--------------------------------------------------------------------------
-     | Correction
-     |--------------------------------------------------------------------------
-     */
+    Route::patch('/profile', [
+      ProfileController::class,
+      'update',
+      ])
+      ->middleware([
+         //'customer.eligible',
+         'password.confirm',
+         'throttle:10,1',
+      ])
+      ->name('profile.update');
 
 
-      Route::get('/corrections', [
-          ProfileCorrectionController::class,
-          'index',
+    /*
+    |--------------------------------------------------------------------------
+    | Existing Identity Verification
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/verification', [
+      KycController::class,
+      'show',
+      ])->name('kyc.show');
+
+    Route::post('/verification', [
+      KycController::class,
+      'store',
+      ])
+      ->middleware('throttle:5,60')
+      ->name('kyc.store');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Correction
+    |--------------------------------------------------------------------------
+    */
+
+
+    Route::get('/corrections', [
+      ProfileCorrectionController::class,
+      'index',
       ])->name('corrections.index');
 
-      Route::get('/corrections/create', [
-          ProfileCorrectionController::class,
-          'create',
+    Route::get('/corrections/create', [
+      ProfileCorrectionController::class,
+      'create',
       ])->name('corrections.create');
 
-      Route::post('/corrections', [
-          ProfileCorrectionController::class,
-          'store',
+    Route::post('/corrections', [
+      ProfileCorrectionController::class,
+      'store',
       ])
-          ->middleware([
-              'password.confirm',
-              'throttle:5,60',
-          ])
-          ->name('corrections.store');
+      ->middleware([
+          'password.confirm',
+          'throttle:5,60',
+      ])
+      ->name('corrections.store');
 
 
-     /*
-     |--------------------------------------------------------------------------
-     | Next of Kin & Beneficiary
-     |--------------------------------------------------------------------------
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | Next of Kin & Beneficiary
+    |--------------------------------------------------------------------------
+    */
 
-      Route::get('/next-of-kin', [
-          NextOfKinController::class,
-          'edit',
+    Route::get('/next-of-kin', [
+      NextOfKinController::class,
+      'edit',
       ])->name('next-of-kin.edit');
 
-      Route::patch('/next-of-kin', [
-          NextOfKinController::class,
-          'update',
+    Route::patch('/next-of-kin', [
+      NextOfKinController::class,
+      'update',
+      ])
+      ->middleware([
+        'password.confirm',
+        'throttle:5,1',
+      ])
+      ->name('next-of-kin.update');
+
+
+    Route::get('/beneficiaries', [
+        BeneficiaryController::class,
+        'index',
+      ])->name('beneficiaries.index');
+
+
+    Route::middleware('customer.eligible')
+      ->group(function () {
+
+          Route::get('/beneficiaries/create', [
+              BeneficiaryController::class,
+              'create',
+          ])->name('beneficiaries.create');
+
+          Route::post('/beneficiaries', [
+              BeneficiaryController::class,
+              'store',
+          ])
+              ->middleware([
+                  'password.confirm',
+                  'throttle:5,1',
+              ])
+              ->name('beneficiaries.store');
+
+          Route::post('/beneficiaries/revoke', [
+              BeneficiaryController::class,
+              'revoke',
+          ])
+              ->middleware([
+                  'password.confirm',
+                  'throttle:5,1',
+              ])
+              ->name('beneficiaries.revoke');
+    });
+
+
+    Route::get('/beneficiaries/{nomination}', [
+      BeneficiaryController::class,
+      'show',
+    ])->name('beneficiaries.show');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Payout Account
+    |--------------------------------------------------------------------------
+    */
+
+
+    Route::prefix('payout-accounts')
+      ->name('payout-accounts.')
+      ->group(function () {
+
+      Route::get('/', [
+          PayoutAccountController::class,
+          'index',
+      ])->name('index');
+
+      Route::middleware([
+          'customer.eligible',
+          'password.confirm',
+      ])->group(function () {
+
+          Route::get('/create', [
+              PayoutAccountController::class,
+              'create',
+          ])->name('create');
+
+          Route::post('/', [
+              PayoutAccountController::class,
+              'store',
+          ])
+              ->middleware('throttle:5,1')
+              ->name('store');
+
+          Route::patch('/{account}/default', [
+              PayoutAccountController::class,
+              'setDefault',
+          ])
+              ->middleware('throttle:5,1')
+              ->name('default');
+      });
+
+      Route::patch('/{account}/deactivate', [
+          PayoutAccountController::class,
+          'deactivate',
       ])
           ->middleware([
               'password.confirm',
               'throttle:5,1',
           ])
-          ->name('next-of-kin.update');
+          ->name('deactivate');
+    });
 
+    /*
+    |--------------------------------------------------------------------------
+    | Document
+    |--------------------------------------------------------------------------
+    */
 
-          Route::get('/beneficiaries', [
-              BeneficiaryController::class,
+    Route::prefix('documents')
+      ->name('documents.')
+      ->group(function () {
+
+          Route::get('/', [
+              DocumentController::class,
               'index',
-          ])->name('beneficiaries.index');
+          ])->name('index');
+
+          Route::get('/agreements/{acceptance}', [
+              DocumentController::class,
+              'showAgreement',
+          ])->name('agreements.show');
+
+          Route::get('/agreements/{acceptance}/download', [
+              DocumentController::class,
+              'downloadAgreement',
+          ])
+              ->middleware('throttle:20,1')
+              ->name('agreements.download');
+    });
 
 
-          Route::middleware('customer.eligible')
-              ->group(function () {
-
-                  Route::get('/beneficiaries/create', [
-                      BeneficiaryController::class,
-                      'create',
-                  ])->name('beneficiaries.create');
-
-                  Route::post('/beneficiaries', [
-                      BeneficiaryController::class,
-                      'store',
-                  ])
-                      ->middleware([
-                          'password.confirm',
-                          'throttle:5,1',
-                      ])
-                      ->name('beneficiaries.store');
-
-                  Route::post('/beneficiaries/revoke', [
-                      BeneficiaryController::class,
-                      'revoke',
-                  ])
-                      ->middleware([
-                          'password.confirm',
-                          'throttle:5,1',
-                      ])
-                      ->name('beneficiaries.revoke');
-          });
+    /*
+    |--------------------------------------------------------------------------
+    | Acount Security
+    |--------------------------------------------------------------------------
+    */
 
 
-          Route::get('/beneficiaries/{nomination}', [
-              BeneficiaryController::class,
-              'show',
-          ])->name('beneficiaries.show');
+    Route::prefix('security')
+      ->name('security.')
+      ->group(function () {
+
+          Route::get('/', [
+              SecurityController::class,
+              'index',
+          ])->name('index');
+
+          Route::get('/two-factor', [
+              SecurityController::class,
+              'twoFactor',
+          ])
+              ->middleware('password.confirm')
+              ->name('two-factor');
+
+          Route::delete('/sessions', [
+              SecurityController::class,
+              'revokeOtherSessions',
+          ])
+            ->middleware('throttle:5,1')
+            ->name('sessions.destroy');
+    });
 
 
-          /*
-          |--------------------------------------------------------------------------
-          | Payout Account
-          |--------------------------------------------------------------------------
-          */
+    /*
+    |--------------------------------------------------------------------------
+    | Communication
+    |--------------------------------------------------------------------------
+    */
 
+    Route::prefix('communication')
+      ->name('communication.')
+      ->group(function () {
 
-          Route::prefix('payout-accounts')
-              ->name('payout-accounts.')
-              ->group(function () {
+          Route::get('/', [
+              CommunicationPreferenceController::class,
+              'index',
+          ])->name('index');
 
-              Route::get('/', [
-                  PayoutAccountController::class,
-                  'index',
-              ])->name('index');
-
-              Route::middleware([
-                  'customer.eligible',
-                  'password.confirm',
-              ])->group(function () {
-
-                  Route::get('/create', [
-                      PayoutAccountController::class,
-                      'create',
-                  ])->name('create');
-
-                  Route::post('/', [
-                      PayoutAccountController::class,
-                      'store',
-                  ])
-                      ->middleware('throttle:5,1')
-                      ->name('store');
-
-                  Route::patch('/{account}/default', [
-                      PayoutAccountController::class,
-                      'setDefault',
-                  ])
-                      ->middleware('throttle:5,1')
-                      ->name('default');
-              });
-
-              Route::patch('/{account}/deactivate', [
-                  PayoutAccountController::class,
-                  'deactivate',
-              ])
-                  ->middleware([
-                      'password.confirm',
-                      'throttle:5,1',
-                  ])
-                  ->name('deactivate');
-          });
-
-          /*
-          |--------------------------------------------------------------------------
-          | Document
-          |--------------------------------------------------------------------------
-          */
-
-          Route::prefix('documents')
-              ->name('documents.')
-              ->group(function () {
-
-                  Route::get('/', [
-                      DocumentController::class,
-                      'index',
-                  ])->name('index');
-
-                  Route::get('/agreements/{acceptance}', [
-                      DocumentController::class,
-                      'showAgreement',
-                  ])->name('agreements.show');
-
-                  Route::get('/agreements/{acceptance}/download', [
-                      DocumentController::class,
-                      'downloadAgreement',
-                  ])
-                      ->middleware('throttle:20,1')
-                      ->name('agreements.download');
-            });
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Acount Security
-            |--------------------------------------------------------------------------
-            */
-
-
-            Route::prefix('security')
-                ->name('security.')
-                ->group(function () {
-
-                    Route::get('/', [
-                        SecurityController::class,
-                        'index',
-                    ])->name('index');
-
-                    Route::get('/two-factor', [
-                        SecurityController::class,
-                        'twoFactor',
-                    ])
-                        ->middleware('password.confirm')
-                        ->name('two-factor');
-
-                    Route::delete('/sessions', [
-                        SecurityController::class,
-                        'revokeOtherSessions',
-                    ])
-                        ->middleware('throttle:5,1')
-                        ->name('sessions.destroy');
-            });
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Communication
-            |--------------------------------------------------------------------------
-            */
-
-            Route::prefix('communication')
-                ->name('communication.')
-                ->group(function () {
-
-                    Route::get('/', [
-                        CommunicationPreferenceController::class,
-                        'index',
-                    ])->name('index');
-
-                    Route::patch('/', [
-                        CommunicationPreferenceController::class,
-                        'update',
-                    ])
-                        ->middleware('throttle:10,1')
-                        ->name('update');
-            });
-
-
-
-
-
+          Route::patch('/', [
+              CommunicationPreferenceController::class,
+              'update',
+          ])
+              ->middleware('throttle:10,1')
+              ->name('update');
+    });
 
 
 });
+
+
+
+////////////////////////////////////////// CUSTOMER SERVICE //////////////////////////
+
+Route::middleware([
+    'auth',
+    'role:customer',
+])
+->prefix('account/support')
+->name('customer.support.')
+->group(function () {
+
+    Route::get('/', [
+        SupportTicketController::class,
+        'index',
+    ])->name('index');
+
+    Route::get('/create', [
+        SupportTicketController::class,
+        'create',
+    ])->name('create');
+
+    Route::post('/', [
+        SupportTicketController::class,
+        'store',
+    ])
+        ->middleware('throttle:5,60')
+        ->name('store');
+
+    Route::get('/{ticket}', [
+        SupportTicketController::class,
+        'show',
+    ])->name('show');
+
+    Route::post('/{ticket}/reply', [
+        SupportTicketController::class,
+        'reply',
+    ])
+        ->middleware('throttle:15,1')
+        ->name('reply');
+
+    Route::patch('/{ticket}/close', [
+        SupportTicketController::class,
+        'close',
+    ])->name('close');
+
+    Route::get('/{ticket}/attachments/{attachment}', [
+        SupportTicketController::class,
+        'download',
+    ])
+        ->middleware('throttle:30,1')
+        ->name('attachments.download');
+});
+
+
+
+////////////////////////////////////////// SAVING CHALLANGES & PAYMENT //////////////////////////
 
 Route::middleware([
     'auth',

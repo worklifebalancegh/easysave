@@ -31,6 +31,71 @@ use App\Http\Controllers\Admin\CustomerBeneficiaryController;
 use App\Http\Controllers\Admin\CustomerPayoutAccountController;
 
 
+
+
+
+Route::middleware([
+    'web',
+    'auth',
+    'verified',
+    'is_active',
+    'force_password_change',
+    'role:admin|support_officer|support_manager',
+    'permission:support.tickets.view',
+])
+->prefix('admin/support')
+->name('admin.support.')
+->group(function () {
+
+    Route::get('/', [
+        \App\Http\Controllers\Admin\SupportTicketController::class,
+        'index',
+    ])->name('index');
+
+    Route::get('/{ticket}', [
+        \App\Http\Controllers\Admin\SupportTicketController::class,
+        'show',
+    ])->name('show');
+
+    Route::post('/{ticket}/reply', [
+        \App\Http\Controllers\Admin\SupportTicketController::class,
+        'reply',
+    ])
+        ->middleware([
+            'permission:support.tickets.reply',
+            'throttle:30,1',
+        ])
+        ->name('reply');
+
+    Route::patch('/{ticket}/assign', [
+        \App\Http\Controllers\Admin\SupportTicketController::class,
+        'assign',
+    ])
+        ->middleware('permission:support.tickets.assign')
+        ->name('assign');
+
+    Route::patch('/{ticket}/priority', [
+        \App\Http\Controllers\Admin\SupportTicketController::class,
+        'prioritize',
+    ])
+        ->middleware('permission:support.tickets.prioritize')
+        ->name('prioritize');
+
+    Route::get('/{ticket}/attachments/{attachment}', [
+        \App\Http\Controllers\Admin\SupportTicketController::class,
+        'download',
+    ])
+        ->middleware([
+            'permission:support.attachments.download',
+            'throttle:30,1',
+        ])
+        ->name('attachments.download');
+});
+
+
+
+
+
 Route::middleware(['web', 'auth', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')

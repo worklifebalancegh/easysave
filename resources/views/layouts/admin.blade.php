@@ -306,7 +306,25 @@
 
             <div class="space-y-1 px-4 text-sm text-slate-500">
                 <div class="py-2">Reports · Planned</div>
+
                 <div class="py-2">Staff & Permissions · Planned</div>
+
+                <div class="py-2">
+
+                  @can('support.tickets.view')
+
+                      <a href="{{ route('admin.support.index') }}">
+
+                          Support Management
+
+                      </a>
+
+                  @endcan
+
+                </div>
+
+
+
                 <div class="py-2">
                   @can('finance.audit.view')
 

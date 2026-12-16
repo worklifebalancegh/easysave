@@ -137,6 +137,18 @@
       @endif
 
 
+      <a href="{{ route('customer.support.create', [
+          'category' => 'savings',
+          'savings_challenge_id' => $challenge->id,
+      ]) }}"
+         class="rounded-xl border px-4 py-2
+                text-sm font-semibold text-emerald-700">
+
+          Get Help With This Challenge
+
+      </a>
+
+
     </div>
 
 

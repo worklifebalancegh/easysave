@@ -180,6 +180,22 @@ class User extends Authenticatable implements MustVerifyEmail
         );
     }
 
+    public function supportTickets(): HasMany
+    {
+        return $this->hasMany(
+            SupportTicket::class,
+            'user_id'
+        );
+    }
+
+    public function assignedSupportTickets(): HasMany
+    {
+        return $this->hasMany(
+            SupportTicket::class,
+            'assigned_to'
+        );
+    }
+
 
 
 

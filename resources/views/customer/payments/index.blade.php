@@ -344,6 +344,16 @@
 
                 @endif
 
+                <a href="{{ route('customer.support.create', [
+                    'category' => 'payment',
+                    'payment_id' => $payment->id,
+                ]) }}"
+                   class="text-sm font-semibold text-emerald-700">
+
+                    Report a Payment Issue
+
+                </a>
+
             </article>
 
         @empty
