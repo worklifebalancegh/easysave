@@ -13,88 +13,282 @@ use App\Models\AccountReview;
 use App\Models\KycReview;
 use Illuminate\Validation\ValidationException;
 use App\Services\CustomerReviewService;
+use App\Services\Admin\CustomerOverviewService;
+use Illuminate\Http\Response;
+use App\Services\Admin\CustomerRestrictionService;
 
 class CustomerController extends Controller
 {
     //
-    public function index(Request $request): View
+    public function index(Request $request)
     {
         $filters = $request->validate([
             'status' => ['nullable', Rule::in([
-                'pending', 'approved', 'rejected', 'suspended'
+                'pending', 'approved', 'rejected', 'suspended',
             ])],
+
             'kyc' => ['nullable', Rule::in([
-                'unverified', 'pending', 'verified', 'rejected'
+                'unverified', 'pending', 'verified', 'rejected',
             ])],
+
+            'access' => ['nullable', Rule::in([
+                'enabled', 'disabled',
+            ])],
+
             'search' => ['nullable', 'string', 'max:150'],
+
+            'registered_from' => [
+                'nullable',
+                'date_format:Y-m-d',
+            ],
+
+            'registered_to' => [
+                'nullable',
+                'date_format:Y-m-d',
+                'after_or_equal:registered_from',
+            ],
+
+            'sort' => ['nullable', Rule::in([
+                'newest', 'oldest', 'name',
+            ])],
         ]);
 
-        $customers = User::role('customer')
-            ->with('customerProfile')
-            ->when(
-                $filters['status'] ?? null,
-                fn ($query, $status) =>
-                    $query->where('account_status', $status)
-            )
-            ->when(
-                $filters['kyc'] ?? null,
-                fn ($query, $kyc) =>
-                    $query->whereHas(
+        $base = User::role('customer')
+            ->whereDoesntHave(
+                'roles',
+                fn ($query) => $query->where('name', 'admin')
+            );
+
+        $query = (clone $base)->with([
+            'customerProfile:id,user_id,kyc_status,city,region',
+        ]);
+
+        $query->when(
+            $filters['status'] ?? null,
+            fn ($q, $status) =>
+                $q->where('account_status', $status)
+        );
+
+        $query->when(
+            $filters['kyc'] ?? null,
+            function ($q, $status) {
+
+                $q->where(function ($nested) use ($status) {
+
+                    $nested->whereHas(
                         'customerProfile',
                         fn ($profile) =>
-                            $profile->where('kyc_status', $kyc)
-                    )
-            )
-            ->when(
-                $filters['search'] ?? null,
-                function ($query, $search) {
-                    $query->where(function ($q) use ($search) {
-                        $q->where('name', 'like', "%{$search}%")
-                          ->orWhere('email', 'like', "%{$search}%");
-                    });
-                }
-            )
-            ->latest()
-            ->paginate(15)
-            ->withQueryString();
+                            $profile->where('kyc_status', $status)
+                    );
 
-        return view('admin.customers.index', compact('customers'));
+                    if ($status === 'unverified') {
+                        $nested->orWhereDoesntHave(
+                            'customerProfile'
+                        );
+                    }
+                });
+            }
+        );
+
+        $query->when(
+            $filters['access'] ?? null,
+            fn ($q, $access) =>
+                $q->where('is_active', $access === 'enabled')
+        );
+
+        $query->when(
+            $filters['search'] ?? null,
+            function ($q, $search) {
+
+                $search = trim($search);
+
+                $q->where(function ($nested) use ($search) {
+
+                    $nested
+                        ->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%");
+
+                    if (
+                        ctype_digit($search)
+                        && strlen($search) <= 18
+                    ) {
+                        $nested->orWhere('id', (int) $search);
+                    }
+                });
+            }
+        );
+
+        if (!empty($filters['registered_from'])) {
+
+            $query->where(
+                'created_at',
+                '>=',
+                \Carbon\CarbonImmutable::parse(
+                    $filters['registered_from'],
+                    'Africa/Accra'
+                )->startOfDay()->utc()
+            );
+        }
+
+        if (!empty($filters['registered_to'])) {
+
+            $query->where(
+                'created_at',
+                '<',
+                \Carbon\CarbonImmutable::parse(
+                    $filters['registered_to'],
+                    'Africa/Accra'
+                )->addDay()->startOfDay()->utc()
+            );
+        }
+
+        match ($filters['sort'] ?? 'newest') {
+            'oldest' => $query->orderBy('created_at')->orderBy('id'),
+            'name' => $query->orderBy('name')->orderBy('id'),
+            default => $query->latest('created_at')->latest('id'),
+        };
+
+        $customers = $query->paginate(20)->withQueryString();
+
+        $summary = [
+            'total' => (clone $base)->count(),
+
+            'approved' => (clone $base)
+                ->where('account_status', 'approved')
+                ->count(),
+
+            'pending' => (clone $base)
+                ->where('account_status', 'pending')
+                ->count(),
+
+            'suspended' => (clone $base)
+                ->where('account_status', 'suspended')
+                ->count(),
+
+            'verified' => (clone $base)
+                ->whereHas(
+                    'customerProfile',
+                    fn ($q) => $q->where('kyc_status', 'verified')
+                )
+                ->count(),
+        ];
+
+        return response()
+            ->view('admin.customers.index', compact(
+                'customers',
+                'summary',
+                'filters'
+            ))
+            ->header('Cache-Control', 'private, no-store');
     }
 
 
 
 
-    public function show(User $customer): View
-    {
+    public function show(
+        Request $request,
+        User $customer,
+        CustomerOverviewService $overview
+    ): Response {
+
         $this->ensureCustomer($customer);
 
-        $customer->load([
-            'customerProfile',
-            'accountReviews.reviewer',
+        $validated = $request->validate([
+            'tab' => ['nullable', Rule::in([
+                'overview',
+                'savings',
+                'payments',
+                'services',
+                'history',
+            ])],
         ]);
+
+        $data = $overview->get(
+            $request->user(),
+            $customer,
+            $validated['tab'] ?? 'overview'
+        );
+
+        return response()
+            ->view('admin.customers.show', [
+                'customer' => $customer,
+                ...$data,
+            ])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+
+
+
+    public function review(
+        Request $request,
+        User $customer
+    ): Response {
+
+        $this->ensureCustomer($customer);
+
+        $actor = $request->user();
+
+        abort_unless(
+            $actor->canAny([
+                'customers.approve',
+                'customers.reject',
+                'kyc.review',
+                'kyc.documents.view',
+            ]),
+            403
+        );
+
+        $customer->load('customerProfile');
 
         $profile = $customer->customerProfile;
 
-        $documents = $profile
-            ? $profile->kycDocuments()
-                ->where('submission_id', $profile->kyc_submission_id)
-                ->get()
-            : collect();
+        $documents = collect();
+        $kycReviews = collect();
 
-        $kycReviews = $profile
-            ? $profile->kycReviews()
+        $customer->setRelation('accountReviews', collect());
+
+        if ($actor->canAny([
+            'customers.approve',
+            'customers.reject',
+        ])) {
+
+            $customer->load('accountReviews.reviewer');
+        }
+
+        if (
+            $profile
+            && $profile->kyc_submission_id
+            && $actor->can('kyc.documents.view')
+        ) {
+
+            $documents = $profile->kycDocuments()
+                ->where(
+                    'submission_id',
+                    $profile->kyc_submission_id
+                )
+                ->get();
+        }
+
+        if ($profile && $actor->can('kyc.review')) {
+
+            $kycReviews = $profile->kycReviews()
                 ->with('reviewer')
                 ->latest()
-                ->get()
-            : collect();
+                ->get();
+        }
 
-        return view('admin.customers.show', compact(
-            'customer',
-            'profile',
-            'documents',
-            'kycReviews'
-        ));
+        return response()
+            ->view('admin.customers.review', compact(
+                'customer',
+                'profile',
+                'documents',
+                'kycReviews'
+            ))
+            ->header('Cache-Control', 'private, no-store');
     }
+
 
 
 
@@ -121,21 +315,6 @@ class CustomerController extends Controller
     }
 
 
-
-    // public function reject(
-    //     Request $request,
-    //     User $customer
-    // ): RedirectResponse {
-    //     $data = $request->validate([
-    //         'reason' => ['required', 'string', 'min:10', 'max:1000'],
-    //     ]);
-    //
-    //     return $this->reviewAccount(
-    //         $customer,
-    //         'rejected',
-    //         $data['reason']
-    //     );
-    // }
 
     public function reject(
         Request $request,
@@ -164,55 +343,6 @@ class CustomerController extends Controller
         );
     }
 
-    // private function reviewAccount(
-    //     User $customer,
-    //     string $decision,
-    //     ?string $reason = null
-    // ): RedirectResponse {
-    //     $this->ensureCustomer($customer);
-    //
-    //     DB::transaction(function () use ($customer, $decision, $reason) {
-    //         $lockedCustomer = User::query()
-    //             ->lockForUpdate()
-    //             ->findOrFail($customer->id);
-    //
-    //         abort_unless(
-    //             $lockedCustomer->account_status === 'pending',
-    //             409,
-    //             'Only pending accounts can be reviewed.'
-    //         );
-    //
-    //         abort_unless(
-    //             $lockedCustomer->customerProfile()->exists(),
-    //             422,
-    //             'The customer must complete onboarding first.'
-    //         );
-    //
-    //         $previousStatus = $lockedCustomer->account_status;
-    //
-    //         $lockedCustomer->forceFill([
-    //             'account_status' => $decision,
-    //             'account_approved_at' =>
-    //                 $decision === 'approved' ? now() : null,
-    //             'account_approved_by' =>
-    //                 $decision === 'approved' ? auth()->id() : null,
-    //         ])->save();
-    //
-    //         AccountReview::create([
-    //             'user_id' => $lockedCustomer->id,
-    //             'reviewed_by' => auth()->id(),
-    //             'previous_status' => $previousStatus,
-    //             'new_status' => $decision,
-    //             'reason' => $reason,
-    //         ]);
-    //     });
-    //
-    //     return back()->with(
-    //         'success',
-    //         'Customer account review completed successfully.'
-    //     );
-    // }
-
 
     public function updateKyc(
         Request $request,
@@ -236,6 +366,12 @@ class CustomerController extends Controller
             ],
         ]);
 
+        abort_unless(
+            $request->user()->can('kyc.review')
+            && $request->user()->can('kyc.documents.view'),
+            403
+        );
+
         $reviews->reviewKyc(
             $customer,
             $request->user(),
@@ -251,86 +387,6 @@ class CustomerController extends Controller
     }
 
 
-    // public function updateKyc(
-    //     Request $request,
-    //     User $customer
-    // ): RedirectResponse {
-    //     $this->ensureCustomer($customer);
-    //
-    //     $data = $request->validate([
-    //         'submission_id' => ['required', 'uuid'],
-    //         'status' => [
-    //             'required',
-    //             Rule::in(['verified', 'rejected']),
-    //         ],
-    //         'reason' => [
-    //             Rule::requiredIf(
-    //                 $request->input('status') === 'rejected'
-    //             ),
-    //             'nullable',
-    //             'string',
-    //             'min:10',
-    //             'max:1000',
-    //         ],
-    //     ]);
-    //
-    //     DB::transaction(function () use ($customer, $data) {
-    //         $profile = $customer->customerProfile()
-    //             ->lockForUpdate()
-    //             ->firstOrFail();
-    //
-    //         abort_unless(
-    //             $profile->kyc_status === 'pending',
-    //             409,
-    //             'KYC is not awaiting review.'
-    //         );
-    //
-    //         abort_unless(
-    //             $profile->kyc_submission_id === $data['submission_id'],
-    //             409,
-    //             'The submission has changed. Reload the review.'
-    //         );
-    //
-    //         $documentTypes = $profile->kycDocuments()
-    //             ->where('submission_id', $data['submission_id'])
-    //             ->pluck('document_type')
-    //             ->all();
-    //
-    //         abort_unless(
-    //             in_array('ghana_card_front', $documentTypes, true)
-    //             && in_array('ghana_card_back', $documentTypes, true),
-    //             422,
-    //             'Required identity documents are missing.'
-    //         );
-    //
-    //         $previousStatus = $profile->kyc_status;
-    //         $verified = $data['status'] === 'verified';
-    //
-    //         $profile->forceFill([
-    //             'kyc_status' => $data['status'],
-    //             'kyc_verified_at' => $verified ? now() : null,
-    //             'kyc_verified_by' => $verified ? auth()->id() : null,
-    //             'kyc_rejection_reason' =>
-    //                 $verified ? null : $data['reason'],
-    //         ])->save();
-    //
-    //         KycReview::create([
-    //             'customer_profile_id' => $profile->id,
-    //             'reviewed_by' => auth()->id(),
-    //             'submission_id' => $data['submission_id'],
-    //             'previous_status' => $previousStatus,
-    //             'new_status' => $data['status'],
-    //             'reason' => $data['reason'] ?? null,
-    //         ]);
-    //     });
-    //
-    //     return back()->with(
-    //         'success',
-    //         'KYC review decision recorded.'
-    //     );
-    // }
-
-
 
     private function ensureCustomer(User $customer): void
     {
@@ -340,5 +396,59 @@ class CustomerController extends Controller
         // through customer management.
         abort_if($customer->hasRole('admin'), 403);
     }
+
+
+    public function suspend(
+        Request $request,
+        User $customer,
+        CustomerRestrictionService $service
+    ): RedirectResponse {
+
+        $this->ensureCustomer($customer);
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:20', 'max:1000'],
+            'confirmed' => ['accepted'],
+        ]);
+
+        $service->suspend(
+            $customer,
+            $request->user(),
+            $data['reason']
+        );
+
+        return back()->with(
+            'success',
+            'Customer account suspended successfully.'
+        );
+    }
+
+    public function reinstate(
+        Request $request,
+        User $customer,
+        CustomerRestrictionService $service
+    ): RedirectResponse {
+
+        $this->ensureCustomer($customer);
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:20', 'max:1000'],
+            'confirmed' => ['accepted'],
+        ]);
+
+        $service->reinstate(
+            $customer,
+            $request->user(),
+            $data['reason']
+        );
+
+        return back()->with(
+            'success',
+            'Customer account reinstated successfully.'
+        );
+    }
+
+
+
 
 }

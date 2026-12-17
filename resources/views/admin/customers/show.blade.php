@@ -1,377 +1,208 @@
 
 @extends('layouts.admin')
 
-@section('title', 'Customer Review')
-@section('page_heading', 'Customer Details')
+@section('title', 'Customer Profile')
+@section('page_heading', 'Customer 360')
 
 @section('content')
 
-<a href="{{ route('admin.customers.index') }}"
-   class="text-sm font-semibold text-emerald-700">
-    ← Back to Customers
-</a>
+@php
+    $money = static function ($amount): string {
 
-<div class="grid gap-6 lg:grid-cols-3">
+        [$whole, $fraction] = explode(
+            '.',
+            bcadd((string) $amount, '0', 2)
+        );
 
-    <div class="space-y-6 lg:col-span-2">
+        return preg_replace(
+            '/\B(?=(\d{3})+(?!\d))/',
+            ',',
+            $whole
+        ) . '.' . $fraction;
+    };
+@endphp
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 class="text-lg font-bold">Personal Information</h2>
+<div class="space-y-6">
 
-            <dl class="mt-5 grid gap-5 sm:grid-cols-2">
-                @foreach([
-                    'Full Name' => $customer->name,
-                    'Email Address' => $customer->email,
-                    'Occupation' => $customer->customerProfile?->occupation,
-                    'City' => $customer->customerProfile?->city,
-                    'Region' => $customer->customerProfile?->region,
-                    'Digital Address' => $customer->customerProfile?->digital_address,
-                ] as $label => $value)
-                    <div>
-                        <dt class="text-xs font-medium uppercase text-slate-500">
-                            {{ $label }}
-                        </dt>
-                        <dd class="mt-1 text-sm font-semibold text-slate-900">
-                            {{ $value ?: 'Not provided' }}
-                        </dd>
-                    </div>
-                @endforeach
-            </dl>
+    <a href="{{ route('admin.customers.index') }}"
+       class="text-sm font-semibold text-emerald-700">
+        &larr; Back to Customers
+    </a>
 
+    @if(session('success'))
+        <div class="rounded-xl bg-emerald-50
+                    p-4 text-sm text-emerald-800">
+            {{ session('success') }}
+        </div>
+    @endif
 
+    @if($errors->any())
+        <div class="rounded-xl bg-red-50
+                    p-4 text-sm text-red-800">
+            @foreach($errors->all() as $error)
+                <p>{{ $error }}</p>
+            @endforeach
+        </div>
+    @endif
 
+    {{-- Customer identity header --}}
 
+    <section class="rounded-2xl bg-emerald-900 p-6 text-white">
 
-        </section>
+        <div class="flex flex-wrap items-start
+                    justify-between gap-4">
 
-        <section>
-          @can('customer-beneficiaries.view')
+            <div>
 
-              <a href="{{ route(
-                      'admin.customers.beneficiaries.index',
-                      $customer
-                  ) }}"
-                 class="inline-flex items-center rounded-xl
-                        border px-4 py-3 text-sm font-semibold
-                        text-slate-700 hover:bg-slate-50">
+                <p class="text-xs text-emerald-200">
 
-                  Next of Kin &amp; Beneficiaries
+                    Customer #{{ str_pad(
+                        $customer->id,
+                        6,
+                        '0',
+                        STR_PAD_LEFT
+                    ) }}
 
-              </a>
-
-          @endcan
-
-
-          @can('customer-payout-accounts.view')
-
-              <a href="{{ route(
-                      'admin.payout-accounts.index',
-                      [
-                          'customer_id' => $customer->id,
-                          'status' => 'verified',
-                      ]
-                  ) }}"
-                 class="inline-flex items-center rounded-xl
-                        border px-4 py-3 text-sm font-semibold
-                        text-slate-700">
-
-                  Customer Payout Accounts
-
-              </a>
-
-           @endcan
-
-        </section>
-
-        <section class="rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 class="text-lg font-bold">Verification Information</h2>
-
-            <dl class="mt-5 space-y-4 text-sm">
-                <div class="flex justify-between gap-4">
-                    <dt class="text-slate-500">KYC Status</dt>
-                    <dd class="font-semibold capitalize">
-                        {{ $customer->customerProfile?->kyc_status ?? 'Unverified' }}
-                    </dd>
-                </div>
-
-                <div class="flex justify-between gap-4">
-                    <dt class="text-slate-500">Submitted At</dt>
-                    <dd>
-                        {{ $customer->customerProfile?->kyc_submitted_at?->format('d M Y H:i') ?? 'Not submitted' }}
-                    </dd>
-                </div>
-
-                <div class="flex justify-between gap-4">
-                    <dt class="text-slate-500">Verified At</dt>
-                    <dd>
-                        {{ $customer->customerProfile?->kyc_verified_at?->format('d M Y H:i') ?? 'Not verified' }}
-                    </dd>
-                </div>
-            </dl>
-
-            <p class="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
-                Identity-document review and KYC approval controls will be enabled
-                when secure document submission and verification are implemented.
-            </p>
-        </section>
-
-    </div>
-
-    <div class="space-y-6">
-
-        <section class="rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 class="font-bold">Account Approval</h2>
-
-            <p class="mt-2 text-sm text-slate-500">
-                Current status:
-                <strong class="capitalize">{{ $customer->account_status }}</strong>
-            </p>
-
-            @if($customer->account_status === 'pending')
-                <form
-                    method="POST"
-                    action="{{ route('admin.customers.approve', $customer) }}"
-                    class="mt-5"
-                    onsubmit="return confirm('Approve this customer account?')"
-                >
-                    @csrf
-                    @method('PATCH')
-
-                    <button
-                        type="submit"
-                        class="w-full rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
-                    >
-                        Approve Account
-                    </button>
-                </form>
-            @else
-                <p class="mt-4 text-sm text-slate-500">
-                    This account is not awaiting initial approval.
-                </p>
-            @endif
-        </section>
-
-        <section class="rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 class="font-bold">Account Information</h2>
-
-            <dl class="mt-4 space-y-4 text-sm">
-                <div>
-                    <dt class="text-slate-500">Customer ID</dt>
-                    <dd class="font-semibold">{{ $customer->id }}</dd>
-                </div>
-
-                <div>
-                    <dt class="text-slate-500">Registered</dt>
-                    <dd>{{ $customer->created_at->format('d M Y H:i') }}</dd>
-                </div>
-
-                <div>
-                    <dt class="text-slate-500">Approved At</dt>
-                    <dd>
-                        {{ $customer->account_approved_at?->format('d M Y H:i') ?? 'Not approved' }}
-                    </dd>
-                </div>
-            </dl>
-        </section>
-
-
-        <section class="rounded-2xl border border-slate-200 bg-white p-6">
-
-            <h2 class="text-lg font-bold text-slate-900">
-                KYC Document Review
-            </h2>
-
-            <p class="mt-2 text-sm text-slate-500">
-                Review the customer's latest identity submission.
-            </p>
-
-            @if($profile && $profile->kyc_status === 'pending')
-
-                <div class="mt-5 grid gap-3 sm:grid-cols-2">
-
-                    @foreach($documents as $document)
-
-                        <a
-                            href="{{ route('admin.kyc.documents.show', $document) }}"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="rounded-xl border border-slate-200 p-4 hover:border-emerald-400"
-                        >
-                            <p class="font-semibold capitalize">
-                                {{ str_replace('_', ' ', $document->document_type) }}
-                            </p>
-
-                            <p class="mt-2 text-xs text-emerald-700">
-                                View Document
-                            </p>
-                        </a>
-
-                    @endforeach
-
-                </div>
-
-                @can('kyc.review')
-                    <div class="mt-6 grid gap-5 md:grid-cols-2">
-
-                        <form
-                            method="POST"
-                            action="{{ route('admin.customers.kyc.update', $customer) }}"
-                            onsubmit="return confirm('Confirm that authorized identity verification has been completed?')"
-                            class="rounded-xl border border-emerald-200 p-4"
-                        >
-                            @csrf
-                            @method('PATCH')
-
-                            <input type="hidden" name="status" value="verified">
-                            <input type="hidden" name="submission_id"
-                                   value="{{ $profile->kyc_submission_id }}">
-
-                            <h3 class="font-semibold text-emerald-800">
-                                Approve Verification
-                            </h3>
-
-                            <p class="mt-2 text-xs text-slate-500">
-                                Only approve after completing the required identity verification procedure.
-                            </p>
-
-                            <button
-                                type="submit"
-                                class="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
-                            >
-                                Mark KYC Verified
-                            </button>
-                        </form>
-
-                        <form
-                            method="POST"
-                            action="{{ route('admin.customers.kyc.update', $customer) }}"
-                            class="rounded-xl border border-red-200 p-4"
-                        >
-                            @csrf
-                            @method('PATCH')
-
-                            <input type="hidden" name="status" value="rejected">
-                            <input type="hidden" name="submission_id"
-                                   value="{{ $profile->kyc_submission_id }}">
-
-                            <h3 class="font-semibold text-red-800">
-                                Reject Verification
-                            </h3>
-
-                            <textarea
-                                name="reason"
-                                required
-                                minlength="10"
-                                maxlength="1000"
-                                rows="3"
-                                placeholder="Explain why the submission was rejected"
-                                class="mt-3 w-full rounded-lg border border-slate-300 p-3 text-sm"
-                            ></textarea>
-
-                            <button
-                                type="submit"
-                                class="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white"
-                            >
-                                Reject KYC
-                            </button>
-                        </form>
-
-                    </div>
-                @endcan
-
-            @else
-
-                <p class="mt-5 text-sm text-slate-500">
-                    There is no pending KYC submission requiring review.
                 </p>
 
-            @endif
+                <h2 class="mt-2 text-2xl font-bold">
+                    {{ $customer->name }}
+                </h2>
 
-        </section>
+                <p class="mt-1 text-sm text-emerald-100">
+                    {{ $customer->email }}
+                </p>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-6">
+                <p class="mt-2 text-xs text-emerald-200">
 
-            <h2 class="text-lg font-bold">
-                KYC Review History
-            </h2>
+                    Member since
+                    {{ $customer->created_at->format('d M Y') }}
 
-            <div class="mt-5 space-y-4">
-
-                @forelse($kycReviews as $review)
-
-                    <div class="border-b border-slate-100 pb-4 text-sm">
-
-                        <div class="flex justify-between gap-3">
-                            <span class="font-semibold capitalize">
-                                {{ $review->new_status }}
-                            </span>
-
-                            <span class="text-slate-500">
-                                {{ $review->created_at->format('d M Y H:i') }}
-                            </span>
-                        </div>
-
-                        <p class="mt-2 text-slate-500">
-                            Reviewed by {{ $review->reviewer?->name ?? 'Unknown' }}
-                        </p>
-
-                        @if($review->reason)
-                            <p class="mt-2 text-slate-700">
-                                Reason: {{ $review->reason }}
-                            </p>
-                        @endif
-
-                    </div>
-
-                @empty
-
-                    <p class="text-sm text-slate-500">
-                        No KYC review decisions recorded yet.
-                    </p>
-
-                @endforelse
+                </p>
 
             </div>
 
-        </section>
+            @canany([
+                'customers.approve',
+                'customers.reject',
+                'kyc.review',
+                'kyc.documents.view',
+            ])
 
+                <a href="{{ route(
+                    'admin.customers.review',
+                    $customer
+                ) }}"
+                   class="rounded-xl bg-white px-4 py-3
+                          text-sm font-semibold text-emerald-900">
 
-@can('customers.reject')
-    @if($customer->account_status === 'pending')
-        <form
-            method="POST"
-            action="{{ route('admin.customers.reject', $customer) }}"
-            class="mt-5 space-y-3"
-        >
-            @csrf
-            @method('PATCH')
+                    Account & Identity Review
 
-            <label class="block text-sm font-semibold">
-                Reason for rejection
-            </label>
+                </a>
 
-            <textarea
-                name="reason"
-                required
-                minlength="10"
-                maxlength="1000"
-                rows="3"
-                class="w-full rounded-xl border border-slate-300 p-3 text-sm"
-            ></textarea>
+            @endcanany
 
-            <button
-                type="submit"
-                class="w-full rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white"
-            >
-                Reject Account
-            </button>
-        </form>
-    @endif
-@endcan
+        </div>
 
+        <div class="mt-5 flex flex-wrap gap-2">
 
+            <span class="rounded-full bg-white/15
+                         px-3 py-1 text-xs capitalize">
 
-    </div>
+                Account: {{ $customer->account_status }}
+
+            </span>
+
+            <span class="rounded-full bg-white/15
+                         px-3 py-1 text-xs capitalize">
+
+                KYC: {{ $customer->customerProfile?->kyc_status
+                    ?? 'unverified' }}
+
+            </span>
+
+            <span class="rounded-full bg-white/15
+                         px-3 py-1 text-xs">
+
+                Login: {{ $customer->is_active
+                    ? 'Enabled'
+                    : 'Disabled' }}
+
+            </span>
+
+        </div>
+
+        @if($liability !== null)
+
+            <div class="mt-6 border-t border-white/20 pt-6">
+
+                <p class="text-sm text-emerald-200">
+                    Customer Savings Liability
+                </p>
+
+                <h3 class="mt-2 text-3xl font-bold">
+                    GHS {{ $money($liability) }}
+                </h3>
+
+                <p class="mt-2 text-xs text-emerald-200">
+                    Current balance according to the customer subledger.
+                </p>
+
+            </div>
+
+        @endif
+
+    </section>
+
+    {{-- Permission-aware navigation --}}
+
+    <nav class="flex flex-wrap gap-2
+                rounded-2xl border bg-white p-3">
+
+        @foreach($tabs as $key => $label)
+
+            <a href="{{ route('admin.customers.show', [
+                'customer' => $customer,
+                'tab' => $key,
+            ]) }}"
+               class="rounded-xl px-4 py-3 text-sm font-semibold
+                   {{ $tab === $key
+                        ? 'bg-emerald-700 text-white'
+                        : 'text-slate-600 hover:bg-slate-100' }}">
+
+                {{ $label }}
+
+            </a>
+
+        @endforeach
+
+    </nav>
+
+    {{-- Selected section --}}
+
+    @switch($tab)
+
+        @case('overview')
+            @include('admin.customers.partials.overview')
+            @break
+
+        @case('savings')
+            @include('admin.customers.partials.savings')
+            @break
+
+        @case('payments')
+            @include('admin.customers.partials.payments')
+            @break
+
+        @case('services')
+            @include('admin.customers.partials.services')
+            @break
+
+            @case('history')
+    @include('admin.customers.partials.history')
+    @break
+
+    @endswitch
 
 </div>
 

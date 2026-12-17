@@ -91,6 +91,10 @@ class AdminPermissionSeeder extends Seeder
               'customer-payout-accounts.view',
               'customer-payout-accounts.verify',
 
+              'customers.suspend',
+              'customers.reinstate',
+              'customers.history.view',
+
          ];
 
          $createdPermissions = [];

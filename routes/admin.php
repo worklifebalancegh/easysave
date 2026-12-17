@@ -119,22 +119,32 @@ Route::middleware(['web', 'auth', 'role:admin'])
         )->middleware('permission:customers.view')
             ->name('customers.show');
 
+        Route::get(
+            '/customers/{customer}/review',
+            [CustomerController::class, 'review']
+        )
+            ->middleware([
+                'permission:customers.view',
+                'password.confirm',
+            ])
+            ->name('customers.review');
+
         Route::patch(
             '/customers/{customer}/approve',
             [CustomerController::class, 'approve']
-        )->middleware('permission:customers.approve')
+        )->middleware(['permission:customers.approve', 'password.confirm'])
          ->name('customers.approve');
 
         Route::patch(
             '/customers/{customer}/reject',
             [CustomerController::class, 'reject']
-        )->middleware('permission:customers.reject')
+        )->middleware(['permission:customers.reject', 'password.confirm'])
          ->name('customers.reject');
 
         Route::patch(
             '/customers/{customer}/kyc',
             [CustomerController::class, 'updateKyc']
-        )->middleware('permission:kyc.review')
+        )->middleware(['permission:kyc.review', 'password.confirm'])
          ->name('customers.kyc.update');
 
         Route::get(
@@ -142,6 +152,31 @@ Route::middleware(['web', 'auth', 'role:admin'])
             [KycDocumentController::class, 'show']
         )->middleware('permission:kyc.documents.view')
          ->name('kyc.documents.show');
+
+
+         Route::patch(
+              '/customers/{customer}/suspend',
+              [CustomerController::class, 'suspend']
+          )
+              ->middleware([
+                  'permission:customers.view',
+                  'permission:customers.suspend',
+                  'password.confirm',
+                  'throttle:5,1',
+              ])
+              ->name('customers.suspend');
+
+          Route::patch(
+              '/customers/{customer}/reinstate',
+              [CustomerController::class, 'reinstate']
+          )
+              ->middleware([
+                  'permission:customers.view',
+                  'permission:customers.reinstate',
+                  'password.confirm',
+                  'throttle:5,1',
+              ])
+              ->name('customers.reinstate');
 
          //Corrections
         Route::get('/profile-corrections', [
