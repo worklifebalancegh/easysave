@@ -172,7 +172,28 @@
                 </div>
                 @endcan
 
+                <div class="py-2">
+
+                  @can('savings-challenges.view')
+
+                      <a href="{{ route('admin.savings-operations.index') }}"
+                         class="flex items-center gap-3 rounded-xl px-4 py-3
+                             {{ request()->routeIs('admin.savings-operations.*')
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'hover:bg-slate-100' }}">
+
+                          <span>Savings Operations</span>
+
+                      </a>
+
+                  @endcan
+                  
+                </div>
+
+
+
                 <div class="py-2">Contributions · Planned</div>
+
                 <div class="py-2">
 
                   <a

@@ -21,6 +21,24 @@
 
         </span>
 
+
+        @can('savings-challenges.view')
+
+            <a href="{{ route(
+                'admin.savings-challenges.index',
+                [
+                    'customer_id' => $customer->id,
+                ]
+            ) }}"
+               class="inline-flex rounded-xl border px-4 py-2
+                      text-sm font-semibold text-emerald-700">
+
+                View All Customer Savings Challenges
+
+            </a>
+
+        @endcan
+
     </div>
 
     <div class="mt-6 space-y-4">

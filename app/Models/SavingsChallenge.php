@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use App\Enums\SavingsChallengeStatus;
+use Illuminate\Database\Eloquent\Builder;
 
 class SavingsChallenge extends Model
 {
@@ -57,5 +58,153 @@ class SavingsChallenge extends Model
     {
         return $this->belongsTo(User::class, 'activated_by');
     }
+
+
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(
+            Payment::class,
+            'savings_challenge_id'
+        );
+    }
+
+    public function scopeActive(
+        Builder $query
+    ): Builder {
+
+        return $query->where(
+            'status',
+            SavingsChallengeStatus::Active->value
+        );
+    }
+
+    public function scopeOverdue(
+        Builder $query,
+        ?string $asOf = null
+    ): Builder {
+
+        $asOf ??= today('Africa/Accra')->toDateString();
+
+        return $query
+            ->active()
+            ->whereHas(
+                'schedules',
+                fn ($schedule) => $schedule->overdue($asOf)
+            );
+    }
+
+    public function scopeFullyFunded(
+        Builder $query
+    ): Builder {
+
+        return $query
+            ->active()
+            ->where('target_amount', '>', 0)
+            ->whereColumn(
+                'total_contributed',
+                'target_amount'
+            )
+            ->whereHas('schedules')
+            ->whereDoesntHave(
+                'schedules',
+                function ($schedule) {
+
+                    $schedule->where(function ($q) {
+
+                        $q->where('expected_amount', '<=', 0)
+                            ->orWhereColumn(
+                                'paid_amount',
+                                '!=',
+                                'expected_amount'
+                            );
+                    });
+                }
+            )
+            ->whereRaw('
+                savings_challenges.target_amount = (
+                    SELECT COALESCE(SUM(ss.expected_amount), 0)
+                    FROM savings_schedules ss
+                    WHERE ss.savings_challenge_id =
+                        savings_challenges.id
+                )
+            ');
+    }
+
+    public function scopeEndingWithin(
+        Builder $query,
+        int $days = 30,
+        ?string $asOf = null
+    ): Builder {
+
+        $today = $asOf
+            ? \Carbon\CarbonImmutable::parse(
+                $asOf,
+                'Africa/Accra'
+            )
+            : \Carbon\CarbonImmutable::today('Africa/Accra');
+
+        return $query
+            ->active()
+            ->whereBetween('end_date', [
+                $today->toDateString(),
+                $today->addDays($days)->toDateString(),
+            ]);
+    }
+
+    public function scopePastScheduledEnd(
+        Builder $query,
+        ?string $asOf = null
+    ): Builder {
+
+        $asOf ??= today('Africa/Accra')->toDateString();
+
+        return $query
+            ->active()
+            ->where('end_date', '<', $asOf);
+    }
+
+    public function getFundingProgressAttribute(): string
+    {
+        if (
+            bccomp(
+                (string) $this->target_amount,
+                '0.00',
+                2
+            ) <= 0
+        ) {
+            return '0.0';
+        }
+
+        return bcmul(
+            bcdiv(
+                (string) $this->total_contributed,
+                (string) $this->target_amount,
+                6
+            ),
+            '100',
+            1
+        );
+    }
+
+    public function getRemainingTargetAttribute(): string
+    {
+        $remaining = bcsub(
+            (string) $this->target_amount,
+            (string) $this->total_contributed,
+            2
+        );
+
+        return bccomp($remaining, '0.00', 2) < 0
+            ? '0.00'
+            : $remaining;
+    }
+
+
+
+
+
+
+
 
 }

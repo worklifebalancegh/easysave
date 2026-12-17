@@ -8,53 +8,179 @@ use App\Models\SavingsChallenge;
 use App\Services\SavingsActivationService;
 use Illuminate\Validation\Rule;
 use App\Enums\SavingsChallengeStatus;
+use App\Models\SavingsProduct;
+use App\Services\Admin\SavingsMonitoringService;
+use Illuminate\Support\Facades\DB;
 
 class SavingsChallengeController extends Controller
 {
     //
-    public function index(Request $request)
-    {
-        // $status = $request->validate([
-        //     'status' => [
-        //         'nullable',
-        //         'in:pending,active,rejected,completed,cancelled',
-        //     ],
-        // ])['status'] ?? null;
 
-        $status = $request->validate([
-             'status' => [
-                 'nullable',
-                 Rule::enum(SavingsChallengeStatus::class),
-             ],
-         ])['status'] ?? null;
+    public function index(
+        Request $request,
+        SavingsMonitoringService $monitoring
+    ) {
 
-        $challenges = SavingsChallenge::query()
-            ->with(['user:id,name,email', 'product:id,name'])
-            ->when($status, fn ($query) =>
-                $query->where('status', $status)
-            )
-            ->latest()
+        $filters = $request->validate([
+
+            'status' => [
+                'nullable',
+                Rule::enum(SavingsChallengeStatus::class),
+            ],
+
+            'product_id' => [
+                'nullable',
+                'integer',
+                'exists:savings_products,id',
+            ],
+
+            'customer_id' => [
+                'nullable',
+                'integer',
+                'exists:users,id',
+            ],
+
+            'search' => [
+                'nullable',
+                'string',
+                'max:150',
+            ],
+
+            'monitor' => [
+                'nullable',
+                Rule::in([
+                    'all',
+                    'enrollment',
+                    'first_payment',
+                    'overdue',
+                    'fully_funded',
+                    'ending_7_days',
+                    'ending_30_days',
+                    'past_end',
+                    'exceptions',
+                ]),
+            ],
+
+            'sort' => [
+                'nullable',
+                Rule::in([
+                    'newest',
+                    'oldest',
+                    'ending',
+                    'target',
+                ]),
+            ],
+        ]);
+
+        $challenges = $monitoring
+            ->query($filters)
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.savings-challenges.index', compact(
-            'challenges'
-        ));
+        $products = SavingsProduct::withTrashed()
+            ->orderBy('name')
+            ->get(['id', 'name', 'code']);
+
+        return response()
+            ->view(
+                'admin.savings-challenges.index',
+                compact(
+                    'challenges',
+                    'products',
+                    'filters'
+                )
+            )
+            ->header(
+                'Cache-Control',
+                'private, no-store'
+            );
     }
 
-    public function show(SavingsChallenge $challenge)
-    {
+
+
+    public function show(
+        Request $request,
+        SavingsChallenge $challenge,
+        SavingsMonitoringService $monitoring
+    ) {
+
         $challenge->load([
-            'user.customerProfile',
+            'user:id,name,email,phone',
             'product',
             'acceptance.agreement',
-            'schedules',
+            'schedules' => fn ($q) =>
+                $q->orderBy('period_number'),
         ]);
 
-        return view('admin.savings-challenges.show', compact(
-            'challenge'
-        ));
+        $monitor = $monitoring
+            ->challengeSummary($challenge);
+
+        $allocations = null;
+
+        if ($request->user()->can('payments.view')) {
+
+            $allocations = DB::table(
+                'contribution_allocations as ca'
+            )
+                ->join(
+                    'payments as p',
+                    'p.id',
+                    '=',
+                    'ca.payment_id'
+                )
+                ->join(
+                    'savings_schedules as ss',
+                    'ss.id',
+                    '=',
+                    'ca.savings_schedule_id'
+                )
+                ->where(
+                    'ss.savings_challenge_id',
+                    $challenge->id
+                )
+                ->where(
+                    'p.savings_challenge_id',
+                    $challenge->id
+                )
+                ->where(
+                    'p.user_id',
+                    $challenge->user_id
+                )
+                ->where('p.status', 'approved')
+                ->where('p.currency', 'GHS')
+                ->select([
+                    'ca.id',
+                    'ca.amount',
+                    'ca.created_at',
+                    'p.id as payment_id',
+                    'p.payment_code',
+                    'ss.period_number',
+                    'ss.due_date',
+                ])
+                ->orderByDesc('ca.id')
+                ->paginate(
+                    20,
+                    ['*'],
+                    'allocations_page'
+                )
+                ->withQueryString();
+        }
+
+        return response()
+            ->view(
+                'admin.savings-challenges.show',
+                compact(
+                    'challenge',
+                    'monitor',
+                    'allocations'
+                )
+            )
+            ->header(
+                'Cache-Control',
+                'private, no-store'
+            );
     }
+
 
     // public function activate(
     //     SavingsChallenge $challenge,

@@ -49,11 +49,19 @@
                     <div>
                         <dt class="text-xs text-slate-500">Status</dt>
                         <dd class="font-semibold capitalize">
-                            {{ $challenge->status }}
+                          {{ ucwords(str_replace(
+                            '_',
+                            ' ',
+                            $challenge->status->value
+                          )) }}
                         </dd>
                     </div>
                 </dl>
             </section>
+
+            @include(
+                'admin.savings-challenges.partials.monitoring'
+            )
 
             <section class="rounded-2xl border bg-white p-6">
                 <h3 class="text-lg font-bold">Customer Agreement</h3>
@@ -112,6 +120,14 @@
             </section>
 
         </div>
+
+        @can('payments.view')
+
+            @include(
+                'admin.savings-challenges.partials.allocations'
+            )
+
+        @endcan
 
         <aside class="space-y-5">
 

@@ -8,99 +8,425 @@
 
 <div class="space-y-6">
 
-    <div class="rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 class="text-xl font-bold">Customer Savings Challenges</h2>
-        <p class="mt-2 text-sm text-slate-500">
-            Review enrollment requests and monitor challenge statuses.
-        </p>
+    <div class="flex flex-wrap items-center
+                justify-between gap-4">
+
+        <div>
+
+            <h2 class="text-2xl font-bold">
+                Savings Challenges
+            </h2>
+
+            <p class="mt-1 text-sm text-slate-500">
+                Review enrollments and monitor customer savings.
+            </p>
+
+        </div>
+
+        <a href="{{ route('admin.savings-operations.index') }}"
+           class="rounded-xl border px-5 py-3
+                  text-sm font-semibold text-emerald-700">
+
+            Savings Operations Centre
+
+        </a>
+
     </div>
 
-    <div class="flex flex-wrap gap-2">
-        @foreach([
-            '' => 'All',
-            \App\Enums\SavingsChallengeStatus::Pending->value => 'Pending',
-            \App\Enums\SavingsChallengeStatus::PendingPayment->value => 'Pending Payment',
-            \App\Enums\SavingsChallengeStatus::Active->value => 'Active',
-            \App\Enums\SavingsChallengeStatus::Completed->value => 'Completed',
-            \App\Enums\SavingsChallengeStatus::Rejected->value => 'Rejected',
-            \App\Enums\SavingsChallengeStatus::Cancelled->value => 'Cancelled',
-            \App\Enums\SavingsChallengeStatus::Suspended->value => 'Suspended',
-        ] as $value => $label)
-            <a
-                href="{{ route('admin.savings-challenges.index', $value ? ['status' => $value] : []) }}"
-                class="rounded-lg border px-4 py-2 text-sm font-semibold
-                    {{ request('status', '') === $value
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                        : 'border-slate-200 bg-white text-slate-600' }}"
-            >
-                {{ $label }}
+    <form method="GET"
+          action="{{ route('admin.savings-challenges.index') }}"
+          class="rounded-2xl border bg-white p-5">
+
+        @if(!empty($filters['customer_id']))
+
+            <input type="hidden"
+                   name="customer_id"
+                   value="{{ $filters['customer_id'] }}">
+
+            <p class="mb-4 text-sm text-emerald-700">
+                Filtering Customer #{{ $filters['customer_id'] }}
+            </p>
+
+        @endif
+
+        <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
+
+            <div>
+
+                <label class="mb-1 block text-xs font-semibold">
+                    Search
+                </label>
+
+                <input type="search"
+                       name="search"
+                       value="{{ request('search') }}"
+                       placeholder="Customer or challenge"
+                       class="w-full rounded-xl border-slate-300">
+
+            </div>
+
+            <div>
+
+                <label class="mb-1 block text-xs font-semibold">
+                    Savings Product
+                </label>
+
+                <select name="product_id"
+                        class="w-full rounded-xl border-slate-300">
+
+                    <option value="">All Products</option>
+
+                    @foreach($products as $product)
+
+                        <option value="{{ $product->id }}"
+                            @selected(
+                                (string) request('product_id')
+                                === (string) $product->id
+                            )>
+
+                            {{ $product->name }}
+
+                        </option>
+
+                    @endforeach
+
+                </select>
+
+            </div>
+
+            <div>
+
+                <label class="mb-1 block text-xs font-semibold">
+                    Lifecycle Status
+                </label>
+
+                <select name="status"
+                        class="w-full rounded-xl border-slate-300">
+
+                    <option value="">All Statuses</option>
+
+                    @foreach(
+                        \App\Enums\SavingsChallengeStatus::cases()
+                        as $status
+                    )
+
+                        <option value="{{ $status->value }}"
+                            @selected(
+                                request('status') === $status->value
+                            )>
+
+                            {{ ucwords(str_replace(
+                                '_',
+                                ' ',
+                                $status->value
+                            )) }}
+
+                        </option>
+
+                    @endforeach
+
+                </select>
+
+            </div>
+
+            <div>
+
+                <label class="mb-1 block text-xs font-semibold">
+                    Monitoring Category
+                </label>
+
+                <select name="monitor"
+                        class="w-full rounded-xl border-slate-300">
+
+                    @foreach([
+                        'all' => 'All Challenges',
+                        'enrollment' => 'Pending Enrollment',
+                        'first_payment' => 'Awaiting First Payment',
+                        'overdue' => 'Overdue Contributions',
+                        'fully_funded' => 'Fully Funded — Active',
+                        'ending_7_days' => 'Ending Within 7 Days',
+                        'ending_30_days' => 'Ending Within 30 Days',
+                        'past_end' => 'Past Scheduled End',
+                        'exceptions' => 'Savings Exceptions',
+                    ] as $value => $label)
+
+                        <option value="{{ $value }}"
+                            @selected(
+                                request('monitor', 'all') === $value
+                            )>
+
+                            {{ $label }}
+
+                        </option>
+
+                    @endforeach
+
+                </select>
+
+            </div>
+
+            <div>
+
+                <label class="mb-1 block text-xs font-semibold">
+                    Sort By
+                </label>
+
+                <select name="sort"
+                        class="w-full rounded-xl border-slate-300">
+
+                    @foreach([
+                        'newest' => 'Newest First',
+                        'oldest' => 'Oldest First',
+                        'ending' => 'Earliest End Date',
+                        'target' => 'Highest Target',
+                    ] as $value => $label)
+
+                        <option value="{{ $value }}"
+                            @selected(
+                                request('sort', 'newest') === $value
+                            )>
+
+                            {{ $label }}
+
+                        </option>
+
+                    @endforeach
+
+                </select>
+
+            </div>
+
+        </div>
+
+        <div class="mt-5 flex gap-3">
+
+            <button class="rounded-xl bg-emerald-700
+                           px-5 py-3 text-sm font-semibold text-white">
+
+                Apply Filters
+
+            </button>
+
+            <a href="{{ route('admin.savings-challenges.index') }}"
+               class="rounded-xl border px-5 py-3 text-sm">
+
+                Reset
+
             </a>
-        @endforeach
-    </div>
 
+        </div>
 
-    <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-        <table class="min-w-full text-left text-sm">
-            <thead class="bg-slate-50 text-slate-500">
-                <tr>
-                    <th class="px-5 py-4">Challenge</th>
-                    <th class="px-5 py-4">Customer</th>
-                    <th class="px-5 py-4">Target</th>
-                    <th class="px-5 py-4">Start</th>
-                    <th class="px-5 py-4">Status</th>
-                    <th class="px-5 py-4">Action</th>
-                </tr>
-            </thead>
+        @if($errors->any())
 
-            <tbody class="divide-y divide-slate-100">
-                @forelse($challenges as $challenge)
+            <div class="mt-4 text-sm text-red-700">
+
+                @foreach($errors->all() as $error)
+                    <p>{{ $error }}</p>
+                @endforeach
+
+            </div>
+
+        @endif
+
+    </form>
+
+    <section class="overflow-hidden rounded-2xl border bg-white">
+
+        <div class="border-b p-5 text-sm text-slate-500">
+
+            {{ number_format($challenges->total()) }}
+            matching savings challenges
+
+        </div>
+
+        <div class="overflow-x-auto">
+
+            <table class="min-w-full text-left text-sm">
+
+                <thead class="bg-slate-50 text-xs text-slate-500">
+
                     <tr>
-                        <td class="px-5 py-4">
-                            <p class="font-semibold">
-                                {{ $challenge->name }}
-                            </p>
-                            <p class="text-xs text-slate-500">
-                                {{ $challenge->challenge_code }}
-                            </p>
-                        </td>
-
-                        <td class="px-5 py-4">
-                            {{ $challenge->user->name }}
-                        </td>
-
-                        <td class="px-5 py-4 font-semibold">
-                            GHS {{ number_format($challenge->target_amount, 2) }}
-                        </td>
-
-                        <td class="px-5 py-4">
-                            {{ $challenge->start_date->format('d M Y') }}
-                        </td>
-
-                        <td class="px-5 py-4">
-                            {{ $challenge->status }}
-                        </td>
-
-                        <td class="px-5 py-4">
-                            <a
-                                href="{{ route('admin.savings-challenges.show', $challenge) }}"
-                                class="font-semibold text-emerald-700"
-                            >
-                                Review
-                            </a>
-                        </td>
+                        <th class="p-4">Challenge</th>
+                        <th class="p-4">Customer</th>
+                        <th class="p-4">Funding Progress</th>
+                        <th class="p-4">Status</th>
+                        <th class="p-4">Scheduled End</th>
+                        <th class="p-4">Action</th>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" class="px-5 py-10 text-center text-slate-500">
-                            No savings challenges found.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
 
-    {{ $challenges->links() }}
+                </thead>
+
+                <tbody class="divide-y">
+
+                    @forelse($challenges as $challenge)
+
+                        <tr>
+
+                            <td class="p-4">
+
+                                <p class="font-semibold">
+                                    {{ $challenge->name }}
+                                </p>
+
+                                <p class="text-xs text-slate-500">
+                                    {{ $challenge->challenge_code }}
+                                </p>
+
+                                <p class="text-xs text-slate-500">
+                                    {{ $challenge->product?->name
+                                        ?? 'Archived Product' }}
+                                </p>
+
+                            </td>
+
+                            <td class="p-4">
+
+                                <p>{{ $challenge->user->name }}</p>
+
+                                @can('customers.view')
+
+                                    <a href="{{ route(
+                                        'admin.customers.show',
+                                        $challenge->user_id
+                                    ) }}"
+                                       class="text-xs text-emerald-700">
+
+                                        Customer Profile
+
+                                    </a>
+
+                                @endcan
+
+                            </td>
+
+                            <td class="min-w-48 p-4">
+
+                                <p class="font-semibold">
+
+                                    GHS {{ number_format(
+                                        $challenge->total_contributed,
+                                        2
+                                    ) }}
+
+                                </p>
+
+                                <p class="text-xs text-slate-500">
+
+                                    of GHS {{ number_format(
+                                        $challenge->target_amount,
+                                        2
+                                    ) }}
+
+                                </p>
+
+                                <div class="mt-2 h-2
+                                            overflow-hidden rounded-full
+                                            bg-slate-100">
+
+                                    <div class="h-full bg-emerald-600"
+                                         style="width: {{ min(
+                                             100,
+                                             max(
+                                                 0,
+                                                 (float)
+                                                 $challenge->funding_progress
+                                             )
+                                         ) }}%">
+
+                                    </div>
+
+                                </div>
+
+                                <p class="mt-1 text-xs text-slate-500">
+
+                                    {{ $challenge->funding_progress }}%
+
+                                </p>
+
+                            </td>
+
+                            <td class="p-4">
+
+                                <span class="rounded-full bg-slate-100
+                                             px-3 py-1 text-xs capitalize">
+
+                                    {{ str_replace(
+                                        '_',
+                                        ' ',
+                                        $challenge->status->value
+                                    ) }}
+
+                                </span>
+
+                                @if(
+                                    $challenge->status->value === 'active'
+                                    && $challenge->overdue_installments_count > 0
+                                )
+
+                                    <p class="mt-2 text-xs text-amber-700">
+
+                                        {{ $challenge
+                                            ->overdue_installments_count }}
+
+                                        overdue installments
+
+                                    </p>
+
+                                @endif
+
+                            </td>
+
+                            <td class="whitespace-nowrap p-4">
+
+                                {{ $challenge->end_date
+                                    ?->format('d M Y') ?? '—' }}
+
+                            </td>
+
+                            <td class="p-4">
+
+                                <a href="{{ route(
+                                    'admin.savings-challenges.show',
+                                    $challenge
+                                ) }}"
+                                   class="font-semibold text-emerald-700">
+
+                                    Review
+
+                                </a>
+
+                            </td>
+
+                        </tr>
+
+                    @empty
+
+                        <tr>
+
+                            <td colspan="6"
+                                class="p-10 text-center text-slate-500">
+
+                                No matching savings challenges.
+
+                            </td>
+
+                        </tr>
+
+                    @endforelse
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <div class="border-t p-5">
+
+            {{ $challenges->links() }}
+
+        </div>
+
+    </section>
 
 </div>
 

@@ -29,7 +29,7 @@ use App\Http\Controllers\Admin\Finance\FinancialAuditController;
 use App\Http\Controllers\Admin\ProfileCorrectionController;
 use App\Http\Controllers\Admin\CustomerBeneficiaryController;
 use App\Http\Controllers\Admin\CustomerPayoutAccountController;
-
+use App\Http\Controllers\Admin\SavingsOperationsController;
 
 
 
@@ -177,6 +177,17 @@ Route::middleware(['web', 'auth', 'role:admin'])
                   'throttle:5,1',
               ])
               ->name('customers.reinstate');
+
+
+
+        Route::get(
+              '/savings-operations',
+              [SavingsOperationsController::class, 'index']
+          )
+              ->middleware([
+                  'permission:savings-challenges.view',
+              ])
+              ->name('savings-operations.index');
 
          //Corrections
         Route::get('/profile-corrections', [
