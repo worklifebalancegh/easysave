@@ -112,6 +112,8 @@ class SavingsChallengeController extends Controller
                 $q->orderBy('period_number'),
         ]);
 
+        //$challenge->loadMissing('maturity');
+
         $monitor = $monitoring
             ->challengeSummary($challenge);
 

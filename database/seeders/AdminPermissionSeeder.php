@@ -95,6 +95,10 @@ class AdminPermissionSeeder extends Seeder
               'customers.reinstate',
               'customers.history.view',
 
+              'savings-maturity.view',
+              'savings-maturity.record',
+              'savings-maturity.confirm',
+
          ];
 
          $createdPermissions = [];

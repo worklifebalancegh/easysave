@@ -59,6 +59,22 @@
                 </dl>
             </section>
 
+            @can('savings-maturity.view')
+
+                <a href="{{ route(
+                    'admin.savings-maturity.show',
+                    $challenge
+                ) }}"
+                   class="inline-flex rounded-xl border
+                          px-5 py-3 text-sm font-semibold
+                          text-emerald-700">
+
+                    Review Maturity & Payout Eligibility
+
+                </a>
+
+            @endcan
+
             @include(
                 'admin.savings-challenges.partials.monitoring'
             )

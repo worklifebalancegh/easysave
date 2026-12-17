@@ -202,7 +202,12 @@ class SavingsChallenge extends Model
 
 
 
-
+    public function maturity(): HasOne
+    {
+        return $this->hasOne(
+            SavingsChallengeMaturity::class
+        );
+    }
 
 
 

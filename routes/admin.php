@@ -30,7 +30,7 @@ use App\Http\Controllers\Admin\ProfileCorrectionController;
 use App\Http\Controllers\Admin\CustomerBeneficiaryController;
 use App\Http\Controllers\Admin\CustomerPayoutAccountController;
 use App\Http\Controllers\Admin\SavingsOperationsController;
-
+use App\Http\Controllers\Admin\SavingsMaturityController;
 
 
 
@@ -178,16 +178,54 @@ Route::middleware(['web', 'auth', 'role:admin'])
               ])
               ->name('customers.reinstate');
 
+          Route::get(
+                '/savings-operations',
+                [SavingsOperationsController::class, 'index']
+            )
+                ->middleware([
+                    'permission:savings-challenges.view',
+                ])
+                ->name('savings-operations.index');
 
 
-        Route::get(
-              '/savings-operations',
-              [SavingsOperationsController::class, 'index']
-          )
-              ->middleware([
-                  'permission:savings-challenges.view',
-              ])
-              ->name('savings-operations.index');
+
+        Route::prefix('savings-challenges/{challenge}/maturity')
+          ->name('savings-maturity.')
+          ->middleware([
+              'permission:savings-challenges.view',
+              'permission:savings-maturity.view',
+          ])
+          ->group(function () {
+
+              Route::get(
+                  '/',
+                  [SavingsMaturityController::class, 'show']
+              )->name('show');
+
+              Route::post(
+                  '/',
+                  [SavingsMaturityController::class, 'store']
+              )
+                  ->middleware([
+                      'permission:savings-maturity.record',
+                      'password.confirm',
+                      'throttle:10,1',
+                  ])
+                  ->name('store');
+
+              Route::post(
+                  '/confirm',
+                  [SavingsMaturityController::class, 'confirm']
+              )
+                  ->middleware([
+                      'permission:savings-maturity.confirm',
+                      'password.confirm',
+                      'throttle:5,1',
+                  ])
+                  ->name('confirm');
+        });
+
+
 
          //Corrections
         Route::get('/profile-corrections', [

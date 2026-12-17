@@ -217,6 +217,7 @@ class SavingsChallengeController extends Controller
 
         $challenge->load('product');
         $challenge->loadMissing('acceptance');
+        $challenge->loadMissing('maturity');
 
         $verifiedAmount = $dashboardService
             ->verifiedContributions(

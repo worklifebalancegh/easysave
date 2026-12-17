@@ -286,6 +286,19 @@
         'payments' => $recentPayments
     ])
 
+
+    @if(in_array(
+    $challenge->status->value,
+    ['pending_payment', 'active', 'completed'],
+    true
+))
+
+    @include(
+        'customer.savings-challenges.partials.maturity'
+    )
+
+@endif
+
 </div>
 
 @endsection
