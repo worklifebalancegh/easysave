@@ -21,13 +21,14 @@ class DatabaseSeeder extends Seeder
         //     'name' => 'Test User',
         //     'email' => 'test@example.com',
         // ]);
-        
+
         $this->call(RolesAndPermissionsSeeder::class);
         $this->call(ExternalFinancePermissionSeeder::class);
+        $this->call(SavingsPayoutPermissionSeeder::class);
+        $this->call(SupportPermissionSeeder::class);
         $this->call(AdminPermissionSeeder::class);
         $this->call(SavingsProductSeeder::class);
         $this->call(LedgerAccountSeeder::class);
-
-
+        
     }
 }

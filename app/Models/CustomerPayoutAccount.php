@@ -149,5 +149,16 @@ class CustomerPayoutAccount extends Model
 
             && $this->deactivated_at === null;
     }
-    
+
+
+    public function payoutRequests(): HasMany
+    {
+        return $this->hasMany(
+            SavingsPayoutRequest::class
+        );
+    }
+
+
+
+
 }

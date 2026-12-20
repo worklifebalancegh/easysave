@@ -37,8 +37,18 @@ class RolesAndPermissionsSeeder extends Seeder
             'Finance Approver',
         ];
 
+        $savingsPayoutRoles = [
+            'payout_review_officer',
+            'payout_approval_officer',
+            'payout_manager',
+        ];
+
         foreach ($financeRoles as $financeRole) {
             Role::firstOrCreate(['name' => $financeRole, 'guard_name' => 'web']);
+        }
+
+        foreach ($savingsPayoutRoles as $savingsPayoutRole) {
+            Role::firstOrCreate(['name' => $savingsPayoutRole, 'guard_name' => 'web']);
         }
 
         // Create test admin users
@@ -83,7 +93,11 @@ class RolesAndPermissionsSeeder extends Seeder
         );
 
         // Assign admin and all finance roles to each test admin account
-        $rolesForAdmins = ['admin', ...$financeRoles];
+        $rolesForAdmins = [
+            'admin',
+            ...$financeRoles,
+            ...$savingsPayoutRoles,
+        ];
 
         foreach ([$adminUser, $adminUser1, $adminUser2, $adminUser3] as $user) {
             $user->assignRole($rolesForAdmins);

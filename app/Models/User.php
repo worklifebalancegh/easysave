@@ -196,6 +196,13 @@ class User extends Authenticatable implements MustVerifyEmail
         );
     }
 
+    public function payoutRequests(): HasMany
+    {
+        return $this->hasMany(
+            SavingsPayoutRequest::class
+        );
+    }
+
 
 
 

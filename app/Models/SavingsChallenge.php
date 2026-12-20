@@ -211,5 +211,20 @@ class SavingsChallenge extends Model
 
 
 
+    public function payoutRequests(): HasMany
+    {
+        return $this->hasMany(
+            SavingsPayoutRequest::class
+        );
+    }
+
+    public function blockingPayoutRequest(): HasOne
+    {
+        return $this->hasOne(
+            SavingsPayoutRequest::class
+        )->where('active_slot', 1);
+    }
+
+
 
 }

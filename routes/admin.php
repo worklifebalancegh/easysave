@@ -31,6 +31,7 @@ use App\Http\Controllers\Admin\CustomerBeneficiaryController;
 use App\Http\Controllers\Admin\CustomerPayoutAccountController;
 use App\Http\Controllers\Admin\SavingsOperationsController;
 use App\Http\Controllers\Admin\SavingsMaturityController;
+use App\Http\Controllers\Admin\SavingsPayoutController;
 
 
 
@@ -224,6 +225,14 @@ Route::middleware(['web', 'auth', 'role:admin'])
                   ])
                   ->name('confirm');
         });
+
+
+        // Route::get(
+        //     '/savings-payouts',
+        //     [SavingsPayoutController::class, 'index']
+        // )
+        //     ->middleware('permission:savings-payouts.view')
+        //     ->name('savings-payouts.index');
 
 
 
@@ -702,3 +711,91 @@ Route::middleware(['web', 'auth', 'role:admin'])
 
 
 });
+
+
+
+
+
+
+Route::middleware([
+    'web',
+    'auth',
+    'verified',
+    'is_active',
+    'force_password_change',
+    'permission:savings-payouts.view',
+])
+    ->prefix('admin/savings-payouts')
+    ->name('admin.savings-payouts.')
+    ->group(function () {
+
+        Route::get(
+            '/',
+            [SavingsPayoutController::class, 'index']
+        )->name('index');
+
+        Route::get(
+            '/{payout}',
+            [SavingsPayoutController::class, 'show']
+        )->name('show');
+
+        Route::middleware([
+            'password.confirm',
+            'throttle:10,1',
+        ])->group(function () {
+
+            Route::post(
+                '/{payout}/claim',
+                [SavingsPayoutController::class, 'claim']
+            )
+                ->middleware(
+                    'permission:savings-payouts.review'
+                )
+                ->name('claim');
+
+            Route::post(
+                '/{payout}/recommend',
+                [SavingsPayoutController::class, 'recommend']
+            )
+                ->middleware(
+                    'permission:savings-payouts.review'
+                )
+                ->name('recommend');
+
+            Route::post(
+                '/{payout}/authorize',
+                [SavingsPayoutController::class, 'authorize']
+            )
+                ->middleware(
+                    'permission:savings-payouts.approve'
+                )
+                ->name('authorize');
+
+            Route::post(
+                '/{payout}/reject',
+                [SavingsPayoutController::class, 'reject']
+            )
+                ->middleware(
+                    'permission:savings-payouts.approve'
+                )
+                ->name('reject');
+
+            Route::post(
+                '/{payout}/exception',
+                [SavingsPayoutController::class, 'flagException']
+            )
+                ->middleware(
+                    'permission:savings-payouts.review|savings-payouts.approve'
+                )
+                ->name('exception');
+
+            Route::post(
+                '/{payout}/reopen',
+                [SavingsPayoutController::class, 'reopen']
+            )
+                ->middleware(
+                    'permission:savings-payouts.exceptions.manage'
+                )
+                ->name('reopen');
+        });
+    });

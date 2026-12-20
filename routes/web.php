@@ -26,6 +26,8 @@ use App\Http\Controllers\Customer\DocumentController;
 use App\Http\Controllers\Customer\SecurityController;
 use App\Http\Controllers\Customer\CommunicationPreferenceController;
 use App\Http\Controllers\Customer\SupportTicketController;
+use App\Http\Controllers\Customer\PayoutRequestController;
+
 
 Route::get('/', function () {
     return view('welcome');
@@ -441,6 +443,67 @@ Route::middleware([
               ->middleware('throttle:10,1')
               ->name('update');
     });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Payout
+    |--------------------------------------------------------------------------
+    */
+
+
+    Route::prefix('payouts')
+        ->name('payouts.')
+        ->group(function () {
+
+            Route::get(
+                '/',
+                [PayoutRequestController::class, 'index']
+            )->name('index');
+
+            Route::middleware([
+                'customer.eligible',
+                'password.confirm',
+            ])->group(function () {
+
+                Route::get(
+                    '/challenge/{challenge}/create',
+                    [PayoutRequestController::class, 'create']
+                )->name('create');
+
+                Route::post(
+                    '/challenge/{challenge}/preview',
+                    [PayoutRequestController::class, 'preview']
+                )
+                    ->middleware('throttle:10,1')
+                    ->block(10, 10)
+                    ->name('preview');
+
+                Route::post(
+                    '/challenge/{challenge}',
+                    [PayoutRequestController::class, 'store']
+                )
+                    ->middleware('throttle:5,1')
+                    ->block(15, 15)
+                    ->name('store');
+            });
+
+            Route::get(
+                '/{payout}',
+                [PayoutRequestController::class, 'show']
+            )->name('show');
+
+            Route::patch(
+                '/{payout}/cancel',
+                [PayoutRequestController::class, 'cancel']
+            )
+                ->middleware([
+                    'password.confirm',
+                    'throttle:5,1',
+                ])
+                ->name('cancel');
+        });
+
 
 
 });

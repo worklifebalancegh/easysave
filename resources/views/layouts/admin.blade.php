@@ -145,6 +145,19 @@
             @endcan
 
 
+            @can('savings-payouts.view')
+
+                <a href="{{ route('admin.savings-payouts.index') }}"
+                   class="flex items-center gap-3 rounded-xl px-4 py-3
+                          text-sm font-medium">
+
+                    Savings Payouts
+
+                </a>
+
+            @endcan
+
+
 
 
 
@@ -187,7 +200,7 @@
                       </a>
 
                   @endcan
-                  
+
                 </div>
 
 

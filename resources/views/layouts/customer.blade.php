@@ -63,8 +63,8 @@
         ],
         [
             'label' => 'Payouts',
-            'url' => '/payouts',
-            'active' => request()->is('payouts*'),
+            'url' => '/account/payouts',
+            'active' => request()->is('account/payouts*'),
             'icon' => 'landmark',
         ],
     ];
@@ -301,6 +301,30 @@
                     Help & Support
                 </a>
 
+
+                <a href="{{ route('customer.payouts.index') }}"
+                   class="flex items-center gap-3 rounded-xl px-4 py-3
+                          text-sm font-medium
+                          {{ request()->routeIs('customer.payouts.*')
+                              ? 'bg-emerald-50 text-emerald-800'
+                              : 'text-slate-600 hover:bg-slate-50' }}">
+
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="h-5 w-5"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="currentColor">
+
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="1.5"
+                              d="M3 7h18v13H3zM3 7l14-4v4M16 13h5"/>
+
+                    </svg>
+
+                    My Payouts
+
+                </a>
 
 
             </div>

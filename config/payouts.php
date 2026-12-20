@@ -45,4 +45,87 @@ return [
             'Provider Account Ownership Confirmation',
     ],
 
+
+    'requests_enabled' => env(
+        'PAYOUT_REQUESTS_ENABLED',
+        false
+    ),
+
+    'request_preview_lifetime' => 600,
+
+    'currency' => 'GHS',
+
+    'review_enabled' => env(
+        'PAYOUT_REVIEW_ENABLED',
+        false
+    ),
+
+    'review_checklist' => [
+
+        'customer_identity' =>
+            'Customer identity and account status verified',
+
+        'kyc' =>
+            'Customer KYC evidence reviewed',
+
+        'agreement' =>
+            'Accepted savings agreement validated',
+
+        'maturity' =>
+            'Contractual maturity confirmed',
+
+        'contributions' =>
+            'Savings contributions reconciled',
+
+        'ledger_balance' =>
+            'Customer ledger balance verified',
+
+        'financial_exceptions' =>
+            'Outstanding financial exceptions checked',
+
+        'payout_account' =>
+            'Payout destination ownership verified',
+
+        'payout_amount' =>
+            'Gross amount and deductions validated',
+    ],
+
+    'exception_codes' => [
+
+        'identity_mismatch' =>
+            'Customer identity mismatch',
+
+        'kyc_issue' =>
+            'KYC verification issue',
+
+        'agreement_issue' =>
+            'Savings agreement issue',
+
+        'maturity_issue' =>
+            'Maturity verification issue',
+
+        'ledger_mismatch' =>
+            'Customer ledger discrepancy',
+
+        'unreconciled_contribution' =>
+            'Unreconciled contribution',
+
+        'destination_issue' =>
+            'Payout destination issue',
+
+        'amount_mismatch' =>
+            'Payout amount discrepancy',
+
+        'suspected_duplicate' =>
+            'Suspected duplicate payout',
+
+        'security_concern' =>
+            'Security or fraud concern',
+
+        'other' =>
+            'Other operational exception',
+    ],
+
+
+
 ];

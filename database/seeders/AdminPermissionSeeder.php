@@ -99,6 +99,14 @@ class AdminPermissionSeeder extends Seeder
               'savings-maturity.record',
               'savings-maturity.confirm',
 
+              // 'savings-payouts.view',
+              // 'savings-payouts.review',
+              // 'savings-payouts.approve',
+              // 'savings-payouts.exceptions.manage',
+              // 'savings-payouts.process',
+              // 'savings-payouts.settle',
+
+
          ];
 
          $createdPermissions = [];

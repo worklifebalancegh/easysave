@@ -14,9 +14,10 @@ class SavingsPayoutEligibilityService
         private SavingsMaturityService $maturity
     ) {}
 
-    public function assess(
-        SavingsChallenge $challenge
-    ): array {
+      public function assess(
+          SavingsChallenge $challenge,
+          ?int $existingPayoutId = null
+      ): array {
 
         $challenge = SavingsChallenge::query()
             ->with([
@@ -256,6 +257,33 @@ class SavingsPayoutEligibilityService
                     ->where('status', 'verified')
                     ->where('currency', 'GHS')
                     ->exists();
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Blocking payout requests
+        |--------------------------------------------------------------------------
+        */
+
+        $checks['no_blocking_payout'] = true;
+
+        if (method_exists($challenge, 'payoutRequests')) {
+
+            $blockingPayoutExists = $challenge
+                ->payoutRequests()
+                ->where('active_slot', 1)
+                ->when(
+                    $existingPayoutId !== null,
+                    fn ($query) => $query->where(
+                        'id',
+                        '!=',
+                        $existingPayoutId
+                    )
+                )
+                ->exists();
+
+            $checks['no_blocking_payout'] = !$blockingPayoutExists;
         }
 
         /*
