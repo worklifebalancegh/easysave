@@ -21,6 +21,7 @@ use Laravel\Fortify\Events\TwoFactorAuthenticationEnabled;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Events\RecoveryCodesGenerated;
+use App\Services\Development\DevelopmentClock;
 
 
 class AppServiceProvider extends ServiceProvider
@@ -39,6 +40,19 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         //
+        if (
+              config('development.payout_testing_enabled')
+              || config('development.simulated_date')
+          ) {
+
+              $clock = app(DevelopmentClock::class);
+
+              $clock->assertSafeEnvironment();
+
+              $clock->apply();
+          }
+
+
         // Protect against brute-forcing the 6-digit code
         RateLimiter::for('verification-attempts', function (Request $request) {
             return Limit::perMinute(5)->by($request->user()->id)

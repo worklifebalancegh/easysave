@@ -99,6 +99,8 @@ class AdminPermissionSeeder extends Seeder
               'savings-maturity.record',
               'savings-maturity.confirm',
 
+              'savings-challenges.complete',
+
               // 'savings-payouts.view',
               // 'savings-payouts.review',
               // 'savings-payouts.approve',

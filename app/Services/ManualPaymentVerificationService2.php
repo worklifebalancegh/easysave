@@ -251,8 +251,6 @@ class ManualPaymentVerificationService
             ])->save();
 
 
-            app(\App\Services\SavingsCompletionService::class)
-           ->completeIfFullyFunded($challenge);
 
 
             $payment->forceFill([
@@ -263,6 +261,13 @@ class ManualPaymentVerificationService
                 'verification_source' => 'verified_wallet_transaction',
                 'rejection_reason' => null,
             ])->save();
+
+
+           $challenge->refresh();
+
+           app(\App\Services\SavingsCompletionService::class)
+              ->completeIfFullyFunded($challenge);
+
 
             $review = new PaymentReview();
 

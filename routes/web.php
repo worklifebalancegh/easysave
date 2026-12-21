@@ -664,10 +664,9 @@ Route::middleware([
 
       Route::post('/my-savings/{challenge}/pay', [
           PaymentController::class, 'store'
-      ])->middleware('throttle:5,1')
+      ])
+      //->middleware('throttle:5,1')
         ->name('customer.payments.store');
-
-
 
 
 });

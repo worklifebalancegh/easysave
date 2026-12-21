@@ -6,6 +6,8 @@ enum SavingsPayoutStatus: string
 {
     case Requested = 'requested';
     case UnderReview = 'under_review';
+    case Reviewed = 'reviewed';
+    case Authorized = 'authorized';
     case Approved = 'approved';
     case Processing = 'processing';
     case Settled = 'settled';
@@ -17,21 +19,48 @@ enum SavingsPayoutStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Requested => 'Awaiting Review',
+            self::Requested => 'Requested',
             self::UnderReview => 'Under Review',
+            self::Reviewed => 'Reviewed — Awaiting Approval',
+            self::Authorized => 'Authorized',
             self::Approved => 'Approved',
             self::Processing => 'Processing',
-            self::Settled => 'Paid',
+            self::Settled => 'Settled',
             self::Rejected => 'Rejected',
             self::Cancelled => 'Cancelled',
-            self::Failed => 'Transfer Failed',
-            self::Exception => 'Under Investigation',
+            self::Failed => 'Failed',
+            self::Exception => 'Exception',
         };
     }
 
-    public function canCustomerCancel(): bool
+    public function canTransitionTo(self $status): bool
     {
-        return $this === self::Requested;
+        return match ($this) {
+
+            self::Requested => in_array($status, [
+                self::UnderReview,
+                self::Cancelled,
+            ], true),
+
+            self::UnderReview => in_array($status, [
+                self::Reviewed,
+                self::Rejected,
+                self::Exception,
+            ], true),
+
+            self::Reviewed => in_array($status, [
+                self::Authorized,
+                self::Rejected,
+                self::Exception,
+            ], true),
+
+            self::Exception => in_array($status, [
+                self::UnderReview,
+                self::Rejected,
+            ], true),
+
+            default => false,
+        };
     }
 
     public function releasesRequestSlot(): bool
@@ -42,27 +71,10 @@ enum SavingsPayoutStatus: string
         ], true);
     }
 
-    public function color(): string
+    public function canCustomerCancel(): bool
     {
-        return match ($this) {
-            self::Requested,
-            self::UnderReview => 'amber',
-
-            self::Approved,
-            self::Processing => 'blue',
-
-            self::Settled => 'emerald',
-
-            self::Rejected,
-            self::Failed,
-            self::Exception => 'red',
-
-            self::Cancelled => 'slate',
-        };
+        return $this === self::Requested;
     }
-
-
-
 
     public function customerMessage(): string
     {
@@ -72,38 +84,34 @@ enum SavingsPayoutStatus: string
                 'Your payout request has been received.',
 
             self::UnderReview =>
-                'We are verifying your savings and payout information.',
+                'Your payout request is being reviewed.',
 
             self::Reviewed =>
-                'Your payout is awaiting final administrative approval.',
+                'Your payout request is awaiting final authorization.',
 
             self::Authorized =>
-                'Your payout has been authorized and is awaiting financial processing.',
+                'Your payout request has been authorized.',
 
             self::Approved =>
                 'Your payout has been approved for processing.',
 
             self::Processing =>
-                'Your payout transfer is being processed.',
+                'Your payout is being processed.',
 
             self::Settled =>
-                'Your payout has been successfully verified.',
-
-            self::Exception =>
-                'Your payout requires additional verification. Please contact support.',
+                'Your payout has been successfully completed.',
 
             self::Rejected =>
-                'Your payout request could not be approved. Please contact support.',
+                'Your payout request has been declined.',
 
             self::Cancelled =>
                 'Your payout request has been cancelled.',
 
             self::Failed =>
-                'Your payout transfer requires further reconciliation.',
+                'Your payout could not be completed.',
+
+            self::Exception =>
+                'Your payout requires additional verification.',
         };
     }
-
-
-
-
 }

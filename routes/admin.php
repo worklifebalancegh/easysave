@@ -32,6 +32,7 @@ use App\Http\Controllers\Admin\CustomerPayoutAccountController;
 use App\Http\Controllers\Admin\SavingsOperationsController;
 use App\Http\Controllers\Admin\SavingsMaturityController;
 use App\Http\Controllers\Admin\SavingsPayoutController;
+use App\Http\Controllers\Admin\SavingsChallengeCompletionController;
 
 
 
@@ -225,6 +226,21 @@ Route::middleware(['web', 'auth', 'role:admin'])
                   ])
                   ->name('confirm');
         });
+
+
+        Route::post(
+        '/savings-challenges/{challenge}/complete',
+        [SavingsChallengeCompletionController::class, 'store']
+    )
+        ->middleware([
+            'permission:savings-challenges.complete',
+            'password.confirm',
+            'throttle:5,1',
+        ])
+        ->name('savings-challenges.complete');
+
+
+
 
 
         // Route::get(

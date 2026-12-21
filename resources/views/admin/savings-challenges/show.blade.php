@@ -79,6 +79,10 @@
                 'admin.savings-challenges.partials.monitoring'
             )
 
+            @include(
+    'admin.savings-challenges.partials.manual-completion'
+)
+
             <section class="rounded-2xl border bg-white p-6">
                 <h3 class="text-lg font-bold">Customer Agreement</h3>
 

@@ -11,6 +11,7 @@ use App\Enums\SavingsChallengeStatus;
 use App\Models\SavingsProduct;
 use App\Services\Admin\SavingsMonitoringService;
 use Illuminate\Support\Facades\DB;
+use App\Services\Savings\ManualSavingsCompletionService;
 
 class SavingsChallengeController extends Controller
 {
@@ -168,13 +169,28 @@ class SavingsChallengeController extends Controller
                 ->withQueryString();
         }
 
+        $completionAssessment = null;
+
+        if (
+            config('savings.manual_completion_enabled')
+            && request()->user()->can('savings-challenges.complete')
+            && $challenge->status === SavingsChallengeStatus::Active
+        ) {
+
+            $completionAssessment = app(
+                ManualSavingsCompletionService::class
+            )->assess($challenge);
+
+        }
+
         return response()
             ->view(
                 'admin.savings-challenges.show',
                 compact(
                     'challenge',
                     'monitor',
-                    'allocations'
+                    'allocations',
+                    'completionAssessment'
                 )
             )
             ->header(

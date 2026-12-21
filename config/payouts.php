@@ -48,7 +48,7 @@ return [
 
     'requests_enabled' => env(
         'PAYOUT_REQUESTS_ENABLED',
-        false
+        true
     ),
 
     'request_preview_lifetime' => 600,
@@ -57,7 +57,7 @@ return [
 
     'review_enabled' => env(
         'PAYOUT_REVIEW_ENABLED',
-        false
+        true
     ),
 
     'review_checklist' => [
