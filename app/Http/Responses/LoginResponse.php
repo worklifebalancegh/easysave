@@ -14,23 +14,6 @@ class LoginResponse implements LoginResponseContract
      */
     public function toResponse($request)
     {
-        $user = $request->user();
-
-        // Admin redirect
-        if ($user->hasRole('admin')) {
-            return redirect()->intended('/admin/dashboard');
-        }
-
-        // Consumer redirect
-        if ($user->hasRole('customer')) {
-            // Check if customer has completed profile setup
-            if (!$user->customerProfile) {
-                return redirect()->intended('/onboarding/profile');
-            }
-            return redirect()->intended('dashboard');
-        }
-
-        // Consumer/Client redirect
-        return redirect()->intended('/home');
+        return redirect()->intended(OperationalLanding::path($request->user()));
     }
 }

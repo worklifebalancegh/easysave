@@ -27,6 +27,8 @@ class DatabaseSeeder extends Seeder
         $this->call(SavingsPayoutPermissionSeeder::class);
         $this->call(SupportPermissionSeeder::class);
         $this->call(AdminPermissionSeeder::class);
+        $this->call(PayoutFinancialPermissionSeeder::class);
+        $this->call(OperationalAccessSeeder::class);
         $this->call(SavingsProductSeeder::class);
         $this->call(LedgerAccountSeeder::class);
         

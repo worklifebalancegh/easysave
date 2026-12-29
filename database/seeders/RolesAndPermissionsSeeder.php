@@ -6,9 +6,6 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
-use App\Models\User;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
@@ -51,57 +48,7 @@ class RolesAndPermissionsSeeder extends Seeder
             Role::firstOrCreate(['name' => $savingsPayoutRole, 'guard_name' => 'web']);
         }
 
-        // Create test admin users
-        $adminUser = User::firstOrCreate(
-            ['email' => 'easysave@mail.com'],
-            [
-                'name' => 'easysaveadmin',
-                'phone' => '0553605571',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-            ]
-        );
-
-        $adminUser1 = User::firstOrCreate(
-            ['email' => 'easysave2@mail.com'],
-            [
-                'name' => 'easysaveadmin2',
-                'phone' => '0553605572',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-            ]
-        );
-
-        $adminUser2 = User::firstOrCreate(
-            ['email' => 'easysave3@mail.com'],
-            [
-                'name' => 'easysaveadmin3',
-                'phone' => '0553605112',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-            ]
-        );
-
-        $adminUser3 = User::firstOrCreate(
-            ['email' => 'easysave4@mail.com'],
-            [
-                'name' => 'easysaveadmin4',
-                'phone' => '0553602212',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-            ]
-        );
-
-        // Assign admin and all finance roles to each test admin account
-        $rolesForAdmins = [
-            'admin',
-            ...$financeRoles,
-            ...$savingsPayoutRoles,
-        ];
-
-        foreach ([$adminUser, $adminUser1, $adminUser2, $adminUser3] as $user) {
-            $user->assignRole($rolesForAdmins);
-        }
-
+        // Staff accounts and role assignments must be provisioned explicitly.
+        Role::findOrCreate('super_admin', 'web');
     }
 }

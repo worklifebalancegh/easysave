@@ -123,7 +123,7 @@ class AdminPermissionSeeder extends Seeder
          $admin = Role::findOrCreate('admin', 'web');
 
          // Sync using the actual model instances instead of string names
-         $admin->syncPermissions($createdPermissions);
+         $admin->givePermissionTo($createdPermissions);
      }
 
 }

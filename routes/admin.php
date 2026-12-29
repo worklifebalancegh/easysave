@@ -98,7 +98,7 @@ Route::middleware([
 
 
 
-Route::middleware(['web', 'auth', 'role:admin'])
+Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_change', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -561,8 +561,14 @@ Route::middleware(['web', 'auth', 'role:admin'])
         });
 
 
-        Route::prefix('finance/external')
-          ->name('finance.external.')
+
+
+
+});
+
+        Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_change', 'role:admin|Finance Recorder|Finance Verifier|Reconciliation Officer|Finance Approver'])
+          ->prefix('admin/finance/external')
+          ->name('admin.finance.external.')
           ->group(function () {
 
               Route::get(
@@ -724,9 +730,6 @@ Route::middleware(['web', 'auth', 'role:admin'])
                   ->name('audit.index');
 
           });
-
-
-});
 
 
 
