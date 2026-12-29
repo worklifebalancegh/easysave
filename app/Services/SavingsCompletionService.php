@@ -12,6 +12,13 @@ use RuntimeException;
 
 class SavingsCompletionService
 {
+    public static function scheduledEndPassed(SavingsChallenge $challenge): bool
+    {
+        return $challenge->end_date !== null
+            && $challenge->end_date->format('Y-m-d')
+                < CarbonImmutable::today('Africa/Accra')->toDateString();
+    }
+
     public function completeIfFullyFunded(
         SavingsChallenge $challenge
     ): bool {
@@ -61,7 +68,13 @@ class SavingsCompletionService
             }
         );
 
-        if (!$allPaid) {
+        $target = Money::toPesewas((string) $challenge->target_amount);
+
+        if (!$allPaid || $target <= 0
+            || Money::toPesewas((string) $challenge->total_contributed) !== $target
+            || $schedules->sum(fn ($schedule) => Money::toPesewas(
+                (string) $schedule->expected_amount
+            )) !== $target) {
             return false;
         }
 
@@ -79,15 +92,7 @@ class SavingsCompletionService
             );
         }
 
-        $maturity = CarbonImmutable::parse(
-            $challenge->end_date->format('Y-m-d'),
-            'Africa/Accra'
-        )->addDay()->startOfDay();
-
-        if (
-            CarbonImmutable::now('Africa/Accra')
-                ->lessThan($maturity)
-        ) {
+        if (!self::scheduledEndPassed($challenge)) {
             return false;
         }
 

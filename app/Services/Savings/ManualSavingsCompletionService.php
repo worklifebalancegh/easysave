@@ -44,6 +44,8 @@ class ManualSavingsCompletionService
         $assessment = $this->eligibility->assess($challenge);
 
         $checks = [
+            'scheduled_end_passed' =>
+                SavingsCompletionService::scheduledEndPassed($challenge),
             'challenge_active' =>
                 $challenge->status === SavingsChallengeStatus::Active,
         ];

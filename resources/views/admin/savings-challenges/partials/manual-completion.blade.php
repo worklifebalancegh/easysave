@@ -2,6 +2,9 @@
 
     $checkLabels = [
 
+        'scheduled_end_passed' =>
+            'Scheduled end date has passed (Ghana time)',
+
         'challenge_active' =>
             'Challenge is active',
 

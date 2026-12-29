@@ -15,3 +15,9 @@ Schedule::command(
     ->dailyAt('01:00')
     ->timezone('Africa/Accra')
     ->withoutOverlapping();
+
+Schedule::command('savings:complete-matured')
+    ->hourly()
+    ->timezone('Africa/Accra')
+    ->when(fn () => config('savings.automatic_completion_enabled', false))
+    ->withoutOverlapping(120);
