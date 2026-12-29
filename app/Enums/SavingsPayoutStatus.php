@@ -54,6 +54,8 @@ enum SavingsPayoutStatus: string
                 self::Exception,
             ], true),
 
+            self::Authorized => $status === self::Exception,
+
             self::Exception => in_array($status, [
                 self::UnderReview,
                 self::Rejected,

@@ -801,7 +801,7 @@ Route::middleware([
                 [SavingsPayoutController::class, 'flagException']
             )
                 ->middleware(
-                    'permission:savings-payouts.review|savings-payouts.approve'
+                    'permission:savings-payouts.review|savings-payouts.approve|savings-payouts.exceptions.manage'
                 )
                 ->name('exception');
 

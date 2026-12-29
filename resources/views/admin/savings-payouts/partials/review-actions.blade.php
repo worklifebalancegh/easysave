@@ -392,6 +392,55 @@
 
         @endif
 
+
+        {{-- Additional administrative actions; all forms are separate POST requests. --}}
+        @if(($payout->status === Status::UnderReview && $isAssignedOfficer && $officer->can('savings-payouts.review'))
+            || ($payout->status === Status::Reviewed && $isIndependentOfficer && $officer->can('savings-payouts.approve'))
+            || ($payout->status === Status::Authorized && $officer->can('savings-payouts.exceptions.manage')))
+            <form method="POST" action="{{ route('admin.savings-payouts.exception', $payout) }}" class="mt-6 space-y-3 rounded-xl border p-4">
+                @csrf
+                <h3 class="font-semibold">{{ $payout->status === Status::Authorized ? 'Hold Authorized Payout' : 'Flag Exception' }}</h3>
+                <p class="text-sm text-slate-600">Blocks further processing. Reopening requires a fresh review and authorization.</p>
+                <label class="block">Exception category
+                    <select name="exception_code" required class="block w-full rounded-lg border-slate-300">
+                        <option value="">Select category</option>
+                        @foreach(config('payouts.exception_codes', []) as $code => $label)
+                            <option value="{{ $code }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="block">Reason<textarea name="remarks" required minlength="20" maxlength="3000" class="block w-full rounded-lg border-slate-300"></textarea></label>
+                <button class="rounded-lg bg-amber-700 px-4 py-2 text-white">{{ $payout->status === Status::Authorized ? 'Place Payout on Hold' : 'Flag Exception' }}</button>
+            </form>
+        @endif
+        @if($isIndependentOfficer && $officer->can('savings-payouts.approve') && in_array($payout->status, [Status::UnderReview, Status::Reviewed, Status::Exception], true))
+            <form method="POST" action="{{ route('admin.savings-payouts.reject', $payout) }}" class="mt-6 space-y-3 rounded-xl border p-4">
+                @csrf
+                <h3 class="font-semibold">Reject Payout</h3>
+                <p class="text-sm text-slate-600">Rejection releases the request slot. Use an exception instead if investigation is ongoing.</p>
+                <label class="block">Rejection reason<textarea name="remarks" required minlength="20" maxlength="1000" class="block w-full rounded-lg border-slate-300"></textarea></label>
+                <button class="rounded-lg bg-red-700 px-4 py-2 text-white">Reject Payout</button>
+            </form>
+        @endif
+        @if($payout->status === Status::Exception)
+            <div class="mt-4 rounded-xl bg-amber-50 p-4 text-amber-900">Exception: {{ config('payouts.exception_codes.' . $payout->exception_code, $payout->exception_code) }}</div>
+            @can('savings-payouts.exceptions.manage')
+                <form method="POST" action="{{ route('admin.savings-payouts.reopen', $payout) }}" class="mt-6 space-y-3 rounded-xl border p-4">
+                    @csrf
+                    <h3 class="font-semibold">Reopen for Fresh Review</h3>
+                    <label class="block">Review officer<select name="review_officer_id" required class="block w-full rounded-lg border-slate-300">
+                        <option value="">Select officer</option>
+                        @foreach($reviewOfficers as $reviewOfficer)
+                            @if((int) $reviewOfficer->id !== (int) $officer->id && (int) $reviewOfficer->id !== (int) $payout->user_id)
+                                <option value="{{ $reviewOfficer->id }}">{{ $reviewOfficer->name }}</option>
+                            @endif
+                        @endforeach
+                    </select></label>
+                    <label class="block">Investigation outcome<textarea name="remarks" required minlength="20" maxlength="3000" class="block w-full rounded-lg border-slate-300"></textarea></label>
+                    <button class="rounded-lg bg-blue-700 px-4 py-2 text-white">Reopen Payout</button>
+                </form>
+            @endcan
+        @endif
     </section>
 
 @endif

@@ -248,6 +248,10 @@ class SavingsPayoutReviewService
                     requireReview: false
                 );
 
+                if ($payout->financialPostings()->exists() || $payout->disbursements()->exists()) {
+                    $this->rejectAction('Financial activity exists; rejection is blocked.');
+                }
+
                 $this->recordReview(
                     $payout,
                     $officer,
@@ -337,6 +341,11 @@ class SavingsPayoutReviewService
                         $payout
                     );
 
+                } elseif ($payout->status === Status::Authorized) {
+                    abort_unless($officer->can('savings-payouts.exceptions.manage'), 403);
+                    if ($payout->financialPostings()->exists() || $payout->disbursements()->exists()) {
+                        $this->rejectAction('Financial activity exists; use the financial exception workflow.');
+                    }
                 } else {
 
                     $this->rejectAction(
@@ -357,7 +366,8 @@ class SavingsPayoutReviewService
                     $payout,
                     $officer,
                     Status::Exception,
-                    'payout.exception_flagged',
+                    $payout->status === Status::Authorized
+                        ? 'payout.authorization_held' : 'payout.exception_flagged',
                     [
                         'exception_code' => $code,
                     ]
@@ -394,6 +404,10 @@ class SavingsPayoutReviewService
                     $payout,
                     Status::Exception
                 );
+
+                if ($payout->financialPostings()->exists() || $payout->disbursements()->exists()) {
+                    $this->rejectAction('Financial activity exists; reopening is blocked.');
+                }
 
                 $reviewOfficer = User::query()
                     ->findOrFail($reviewOfficerId);
@@ -440,6 +454,8 @@ class SavingsPayoutReviewService
                         'reviewed_by' => null,
 
                         'reviewed_at' => null,
+                        'authorized_by' => null,
+                        'admin_authorized_at' => null,
 
                         'exception_code' => null,
 
