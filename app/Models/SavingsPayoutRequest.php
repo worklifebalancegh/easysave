@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
+use App\Enums\SavingsPayoutPostingType;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class SavingsPayoutRequest extends Model
 {
@@ -95,59 +97,6 @@ class SavingsPayoutRequest extends Model
     {
         return $this->status->canCustomerCancel();
     }
-
-    // protected static function booted(): void
-    // {
-    //     static::updating(function (self $payout) {
-    //
-    //         if ($payout->isDirty([
-    //             'reference',
-    //             'request_token',
-    //             'user_id',
-    //             'savings_challenge_id',
-    //             'customer_payout_account_id',
-    //             'savings_challenge_maturity_id',
-    //             'type',
-    //             'currency',
-    //             'gross_amount',
-    //             'deduction_amount',
-    //             'net_amount',
-    //             'payout_account_snapshot',
-    //             'eligibility_snapshot',
-    //             'authorized_at',
-    //             'requested_at',
-    //         ])) {
-    //             throw new LogicException(
-    //                 'Payout request identity and amounts are immutable.'
-    //             );
-    //         }
-    //
-    //         $original = $payout->getOriginal('status');
-    //
-    //         // Only customer cancellation is implemented
-    //         // during Phase 3D.2.
-    //
-    //         if ($original !== SavingsPayoutStatus::Requested
-    //             || $payout->status !== SavingsPayoutStatus::Cancelled
-    //             || $payout->active_slot !== null
-    //             || $payout->cancelled_at === null
-    //             || $payout->isDirty('settled_at')
-    //         ) {
-    //             throw new LogicException(
-    //                 'Invalid payout request transition.'
-    //             );
-    //         }
-    //     });
-    //
-    //     static::deleting(function (self $payout) {
-    //
-    //         throw new LogicException(
-    //             'Payout request records cannot be deleted.'
-    //         );
-    //     });
-    // }
-
-
 
 
     protected static function booted(): void
@@ -246,6 +195,57 @@ class SavingsPayoutRequest extends Model
         );
     }
 
+
+    public function financialPostings(): HasMany
+    {
+        return $this->hasMany(
+            SavingsPayoutPosting::class
+        );
+    }
+
+    public function reservationPosting(): HasOne
+    {
+        return $this->hasOne(
+            SavingsPayoutPosting::class
+        )->where(
+            'posting_type',
+            SavingsPayoutPostingType::Reservation->value
+        );
+    }
+
+    public function settlementPosting(): HasOne
+    {
+        return $this->hasOne(
+            SavingsPayoutPosting::class
+        )->where(
+            'posting_type',
+            SavingsPayoutPostingType::Settlement->value
+        );
+    }
+
+    public function reservationReversalPosting(): HasOne
+    {
+        return $this->hasOne(
+            SavingsPayoutPosting::class
+        )->where(
+            'posting_type',
+            SavingsPayoutPostingType::ReservationReversal->value
+        );
+    }
+
+    public function disbursements(): HasMany
+    {
+        return $this->hasMany(
+            PayoutDisbursement::class
+        );
+    }
+
+    public function activeDisbursement(): HasOne
+    {
+        return $this->hasOne(
+            PayoutDisbursement::class
+        )->where('active_slot', 1);
+    }
 
 
 

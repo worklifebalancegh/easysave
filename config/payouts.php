@@ -127,5 +127,84 @@ return [
     ],
 
 
+    /*
+    |--------------------------------------------------------------------------
+    | Financial Processing
+    |--------------------------------------------------------------------------
+    */
+
+    'financial_processing_enabled' => env(
+        'PAYOUT_FINANCIAL_PROCESSING_ENABLED',
+        false
+    ),
+
+    'settlement_enabled' => env(
+        'PAYOUT_SETTLEMENT_ENABLED',
+        false
+    ),
+
+    'ledger_accounts' => [
+
+        'customer_savings_liability' => '2001',
+
+        'withdrawals_payable' => '2003',
+
+    ],
+
+    'disbursement_methods' => [
+
+        'mobile_money' => 'Mobile Money',
+
+        'bank_transfer' => 'Bank Transfer',
+
+    ],
+
+    'disbursement_evidence_disk' => 'local',
+
+    'disbursement_evidence_max_size_kb' => 10240,
+
+    'disbursement_evidence_mimes' => [
+
+        'pdf',
+
+        'jpg',
+
+        'jpeg',
+
+        'png',
+
+    ],
+
+    'disbursement_exception_codes' => [
+
+        'insufficient_source_funds' =>
+            'Insufficient source account funds',
+
+        'destination_account_issue' =>
+            'Destination account issue',
+
+        'transfer_failed' =>
+            'Transfer failed',
+
+        'transfer_outcome_uncertain' =>
+            'Transfer outcome uncertain',
+
+        'amount_mismatch' =>
+            'Transfer amount mismatch',
+
+        'reference_mismatch' =>
+            'Transfer reference mismatch',
+
+        'duplicate_transfer_suspected' =>
+            'Duplicate transfer suspected',
+
+        'evidence_invalid' =>
+            'Invalid transfer evidence',
+
+        'other' =>
+            'Other exception',
+
+    ],
+
 
 ];
