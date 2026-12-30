@@ -30,7 +30,7 @@ final class PayoutReservationJournalIntegrityService
 
         $payout = SavingsPayoutRequest::query()->findOrFail((int) $matches[1]);
         $this->require($journal->event_key === self::eventKey((int) $payout->id)
-            && in_array($payout->status, [SavingsPayoutStatus::Authorized, SavingsPayoutStatus::Approved], true)
+            && in_array($payout->status, [SavingsPayoutStatus::Authorized, SavingsPayoutStatus::Approved, SavingsPayoutStatus::Processing], true)
             && $payout->active_slot === 1
             && $payout->type === 'maturity' && $payout->currency === 'GHS'
             && $payout->authorized_by && $payout->reviewed_by
@@ -92,7 +92,7 @@ final class PayoutReservationJournalIntegrityService
     {
         $payout = $this->assertValid($journal);
         $posting = $payout->reservationPosting()->firstOrFail();
-        $this->require($payout->status === SavingsPayoutStatus::Approved
+        $this->require(in_array($payout->status, [SavingsPayoutStatus::Approved, SavingsPayoutStatus::Processing], true)
             && $posting->posting_type === SavingsPayoutPostingType::Reservation
             && (int) $posting->ledger_transaction_id === (int) $journal->id
             && (int) $posting->posted_by === (int) $journal->posted_by
@@ -100,6 +100,19 @@ final class PayoutReservationJournalIntegrityService
             && bccomp($posting->amount, $payout->net_amount, 2) === 0
             && $posting->posted_at->equalTo($journal->posted_at),
             'Incomplete payout reservation linkage.');
+
+        $instructions = $payout->disbursements()->get();
+        if ($payout->status === SavingsPayoutStatus::Approved) {
+            $this->require($instructions->isEmpty(), 'Reserved payout has an orphan disbursement instruction.');
+        } else {
+            $this->require($instructions->count() === 1, 'Processing payout must have exactly one instruction.');
+            $d = $instructions->first();
+            $this->require($d->active_slot === 1 && $d->currency === $payout->currency
+                && bccomp($d->amount, $payout->net_amount, 2) === 0
+                && in_array($d->status->value, ['prepared','in_progress','transfer_recorded','uncertain'], true)
+                && !in_array((int) $d->prepared_by, [(int) $payout->user_id,(int) $payout->assigned_to,(int) $payout->reviewed_by,(int) $payout->authorized_by], true),
+                'Invalid processing instruction linkage.');
+        }
     }
 
     private function require(bool $valid, string $message): void

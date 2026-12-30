@@ -35,6 +35,6 @@
         @else
             <p class="mt-2 text-sm text-red-800">Missing reservation evidence. Investigate immediately.</p>
         @endif
-        <p class="mt-3 text-sm">No money has been transferred. Disbursement and settlement are not yet enabled.</p>
+        <p class="mt-3 text-sm">No transfer has been recorded. A manual test disbursement can be prepared below; settlement remains disabled.</p>
     </section>
 @endif

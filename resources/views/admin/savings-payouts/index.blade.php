@@ -30,6 +30,7 @@
             'reviewed' => 'Awaiting Approval',
             'authorized' => 'Authorized',
             'approved' => 'Funds Reserved',
+            'processing' => 'Disbursement In Progress',
             'exception' => 'Exceptions',
         ] as $status => $label)
 

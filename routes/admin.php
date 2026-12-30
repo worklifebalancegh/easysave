@@ -32,6 +32,7 @@ use App\Http\Controllers\Admin\CustomerPayoutAccountController;
 use App\Http\Controllers\Admin\SavingsOperationsController;
 use App\Http\Controllers\Admin\SavingsMaturityController;
 use App\Http\Controllers\Admin\SavingsPayoutController;
+use App\Http\Controllers\Admin\PayoutDisbursementController;
 use App\Http\Controllers\Admin\SavingsChallengeCompletionController;
 
 
@@ -794,6 +795,12 @@ Route::middleware([
                 '/{payout}/reserve',
                 [SavingsPayoutController::class, 'reserve']
             )->middleware('permission:savings-payouts.process')->name('reserve');
+
+            Route::post('/{payout}/disbursement/prepare', [PayoutDisbursementController::class, 'prepare'])->middleware('permission:savings-payouts.process')->name('disbursement.prepare');
+            Route::post('/{payout}/disbursement/start', [PayoutDisbursementController::class, 'start'])->middleware('permission:savings-payouts.process')->name('disbursement.start');
+            Route::post('/{payout}/disbursement/record', [PayoutDisbursementController::class, 'record'])->middleware('permission:savings-payouts.process')->name('disbursement.record');
+            Route::post('/{payout}/disbursement/hold', [PayoutDisbursementController::class, 'hold'])->middleware('permission:savings-payouts.process')->name('disbursement.hold');
+            Route::get('/{payout}/disbursement/evidence', [PayoutDisbursementController::class, 'evidence'])->middleware('permission:savings-payouts.process|savings-payouts.settle')->name('disbursement.evidence');
 
             Route::post(
                 '/{payout}/reject',

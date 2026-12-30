@@ -32,7 +32,7 @@ enum PayoutDisbursementStatus: string
                 'Awaiting Settlement Verification',
 
             self::Uncertain =>
-                'Transfer Outcome Uncertain',
+                'Held — Outcome Uncertain',
 
             self::Failed =>
                 'Transfer Failed',
@@ -50,26 +50,9 @@ enum PayoutDisbursementStatus: string
     {
         return match ($this) {
 
-            self::Prepared => in_array($status, [
-                self::InProgress,
-                self::Cancelled,
-            ], true),
-
-            self::InProgress => in_array($status, [
-                self::TransferRecorded,
-                self::Uncertain,
-                self::Failed,
-            ], true),
-
-            self::TransferRecorded => in_array($status, [
-                self::Settled,
-                self::Uncertain,
-            ], true),
-
-            self::Uncertain => in_array($status, [
-                self::TransferRecorded,
-                self::Failed,
-            ], true),
+            self::Prepared => in_array($status, [self::InProgress, self::Uncertain], true),
+            self::InProgress => in_array($status, [self::TransferRecorded, self::Uncertain], true),
+            self::TransferRecorded => $status === self::Uncertain,
 
             default => false,
 

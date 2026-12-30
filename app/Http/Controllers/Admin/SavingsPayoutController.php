@@ -102,6 +102,7 @@ class SavingsPayoutController extends Controller
             'reviewed',
             'authorized',
             'approved',
+            'processing',
             'exception',
             'rejected',
         ] as $status) {
@@ -155,6 +156,9 @@ class SavingsPayoutController extends Controller
             'reviews.officer',
             'events.actor',
             'reservationPosting.ledgerTransaction.seal',
+            'activeDisbursement.sourceAccount',
+            'activeDisbursement.preparingOfficer',
+            'activeDisbursement.recordingOfficer',
         ]);
 
         $reviewOfficers = collect();
@@ -178,10 +182,20 @@ class SavingsPayoutController extends Controller
                 ->get(['id', 'name']);
         }
 
+        $sourceAccounts = collect();
+        if ($payout->status === SavingsPayoutStatus::Approved && $request->user()->can('savings-payouts.process')) {
+            $sourceAccounts = \App\Models\ExternalFinancialAccount::query()
+                ->where('status', 'active')->where('currency', 'GHS')
+                ->whereNotNull('verified_by')->whereNotNull('verified_at')
+                ->where('account_type', $payout->payoutAccount?->account_type)
+                ->whereHas('ledgerAccount', fn ($q) => $q->where('type', 'asset')->where('currency', 'GHS'))
+                ->orderBy('account_name')->get();
+        }
+
         return response()
             ->view(
                 'admin.savings-payouts.show',
-                compact('payout', 'reviewOfficers')
+                compact('payout', 'reviewOfficers', 'sourceAccounts')
             )
             ->header(
                 'Cache-Control',
