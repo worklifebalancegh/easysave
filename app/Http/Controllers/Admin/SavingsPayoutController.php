@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Models\User;
 use App\Services\Savings\SavingsPayoutReviewService;
+use App\Services\Savings\SavingsPayoutReservationService;
 
 class SavingsPayoutController extends Controller
 {
@@ -100,6 +101,7 @@ class SavingsPayoutController extends Controller
             'under_review',
             'reviewed',
             'authorized',
+            'approved',
             'exception',
             'rejected',
         ] as $status) {
@@ -152,6 +154,7 @@ class SavingsPayoutController extends Controller
             'authorizingOfficer',
             'reviews.officer',
             'events.actor',
+            'reservationPosting.ledgerTransaction.seal',
         ]);
 
         $reviewOfficers = collect();
@@ -372,6 +375,17 @@ class SavingsPayoutController extends Controller
             $payout,
             'Payout reopened for a new review.'
         );
+    }
+
+    public function reserve(
+        Request $request,
+        SavingsPayoutRequest $payout,
+        SavingsPayoutReservationService $service
+    ) {
+        $request->validate(['confirm_reservation' => ['required', 'accepted']]);
+        $service->reserve($request->user(), $payout);
+
+        return $this->redirectToPayout($payout, 'Funds reserved. No money has been transferred.');
     }
 
     private function redirectToPayout(

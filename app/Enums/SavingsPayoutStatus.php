@@ -23,7 +23,7 @@ enum SavingsPayoutStatus: string
             self::UnderReview => 'Under Review',
             self::Reviewed => 'Reviewed — Awaiting Approval',
             self::Authorized => 'Authorized',
-            self::Approved => 'Approved',
+            self::Approved => 'Approved — Funds Reserved',
             self::Processing => 'Processing',
             self::Settled => 'Settled',
             self::Rejected => 'Rejected',
@@ -54,7 +54,10 @@ enum SavingsPayoutStatus: string
                 self::Exception,
             ], true),
 
-            self::Authorized => $status === self::Exception,
+            self::Authorized => in_array($status, [
+                self::Exception,
+                self::Approved,
+            ], true),
 
             self::Exception => in_array($status, [
                 self::UnderReview,
@@ -95,7 +98,7 @@ enum SavingsPayoutStatus: string
                 'Your payout request has been authorized.',
 
             self::Approved =>
-                'Your payout has been approved for processing.',
+                'Your savings have been reserved for payout. No transfer has been made yet.',
 
             self::Processing =>
                 'Your payout is being processed.',

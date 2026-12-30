@@ -265,6 +265,8 @@
 
     @endif
 
+    @include('admin.savings-payouts.partials.reservation-actions')
+
     @include(
         'admin.savings-payouts.partials.review-history'
     )

@@ -22,13 +22,14 @@
     </div>
 
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 
         @foreach([
             'requested' => 'Awaiting Review',
             'under_review' => 'Under Review',
             'reviewed' => 'Awaiting Approval',
             'authorized' => 'Authorized',
+            'approved' => 'Funds Reserved',
             'exception' => 'Exceptions',
         ] as $status => $label)
 

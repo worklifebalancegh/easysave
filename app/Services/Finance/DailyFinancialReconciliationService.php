@@ -277,6 +277,20 @@ class DailyFinancialReconciliationService
                         $debits,
                         $credits
                     );
+
+                    if ($journal->transaction_type === 'payout_reservation') {
+                        $reservationValid = true;
+                        try {
+                            app(LedgerJournalSealService::class)->assertSealValid($journal);
+                            app(PayoutReservationJournalIntegrityService::class)->assertPosted($journal);
+                        } catch (\RuntimeException | \InvalidArgumentException $exception) {
+                            report($exception);
+                            $reservationValid = false;
+                        }
+                        $this->check($run, $reservationValid, 'PAYOUT_RESERVATION_INTEGRITY',
+                            'Reservation journal seal and payout linkage must be valid.',
+                            'ledger_transactions', (int) $journal->id, severity: 'critical');
+                    }
                 }
             });
     }

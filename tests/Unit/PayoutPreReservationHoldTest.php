@@ -13,6 +13,7 @@ class PayoutPreReservationHoldTest extends TestCase
     {
         self::assertTrue(Status::Exception->canTransitionTo(Status::UnderReview));
         self::assertFalse(Status::Exception->canTransitionTo(Status::Authorized));
-        self::assertFalse(Status::Authorized->canTransitionTo(Status::Approved));
+        self::assertFalse(Status::Exception->canTransitionTo(Status::Approved));
+        self::assertFalse(Status::Approved->canTransitionTo(Status::Processing));
     }
 }

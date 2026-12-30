@@ -10,7 +10,8 @@ use RuntimeException;
 class LedgerJournalSealService
 {
     public function __construct(
-        private readonly ContributionPostingIntegrityService $integrity
+        private readonly ContributionPostingIntegrityService $integrity,
+        private readonly PayoutReservationJournalIntegrityService $reservationIntegrity
     ) {}
 
     public function seal(
@@ -36,11 +37,14 @@ class LedgerJournalSealService
             );
         }
 
-        // This version only supports contributions.
+        $version = $this->versionFor($journal);
+        if ($version === 1) {
+            $this->integrity->assertValid($journal);
+        } else {
+            $this->reservationIntegrity->assertValid($journal);
+        }
 
-        $this->integrity->assertValid($journal);
-
-        $snapshot = $this->snapshot($journal);
+        $snapshot = $this->snapshot($journal, $version);
 
         $seal = new LedgerJournalSeal();
 
@@ -62,7 +66,7 @@ class LedgerJournalSealService
             'integrity_hash' =>
                 $this->hash($snapshot),
 
-            'hash_version' => 1,
+            'hash_version' => $version,
 
             'sealed_by' => $officerId,
 
@@ -85,14 +89,18 @@ class LedgerJournalSealService
             );
         }
 
-        if ((int) $seal->hash_version !== 1) {
+        $version = $this->versionFor($journal);
+        if ((int) $seal->hash_version !== $version) {
 
             throw new RuntimeException(
                 'Unsupported journal seal version.'
             );
         }
 
-        $snapshot = $this->snapshot($journal);
+        if ($version === 2) {
+            $this->reservationIntegrity->assertValid($journal);
+        }
+        $snapshot = $this->snapshot($journal, $version);
 
         if (
             !hash_equals(
@@ -126,7 +134,7 @@ class LedgerJournalSealService
     }
 
     private function snapshot(
-        LedgerTransaction $journal
+        LedgerTransaction $journal, int $version
     ): array {
 
         $journal->refresh();
@@ -139,9 +147,9 @@ class LedgerJournalSealService
             ->orderBy('id')
             ->get();
 
-        $attribution =
-            $journal->contributionAttribution()
-                ->firstOrFail();
+        $attribution = $version === 1
+            ? $journal->contributionAttribution()->firstOrFail()
+            : null;
 
         $debits = '0.00';
 
@@ -193,7 +201,7 @@ class LedgerJournalSealService
         }
 
         return [
-            'version' => 1,
+            'version' => $version,
 
             'journal' => $journal->getRawOriginal(),
 
@@ -212,12 +220,21 @@ class LedgerJournalSealService
                 ->all(),
 
             'attribution' =>
-                $attribution->getRawOriginal(),
+                $attribution?->getRawOriginal(),
 
             'total_debits' => $debits,
 
             'total_credits' => $credits,
         ];
+    }
+
+    private function versionFor(LedgerTransaction $journal): int
+    {
+        return match ($journal->transaction_type) {
+            'contribution' => 1,
+            'payout_reservation' => 2,
+            default => throw new RuntimeException('Unsupported journal type.'),
+        };
     }
 
     private function hash(array $snapshot): string

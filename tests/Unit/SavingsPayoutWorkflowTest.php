@@ -52,9 +52,9 @@ class SavingsPayoutWorkflowTest extends TestCase
         );
     }
 
-    public function test_financial_approval_is_not_yet_enabled(): void
+    public function test_authorized_payout_can_be_reserved(): void
     {
-        $this->assertFalse(
+        $this->assertTrue(
             Status::Authorized->canTransitionTo(
                 Status::Approved
             )

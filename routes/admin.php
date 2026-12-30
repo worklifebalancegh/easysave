@@ -791,6 +791,11 @@ Route::middleware([
                 ->name('authorize');
 
             Route::post(
+                '/{payout}/reserve',
+                [SavingsPayoutController::class, 'reserve']
+            )->middleware('permission:savings-payouts.process')->name('reserve');
+
+            Route::post(
                 '/{payout}/reject',
                 [SavingsPayoutController::class, 'reject']
             )
