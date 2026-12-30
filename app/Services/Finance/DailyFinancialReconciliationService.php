@@ -141,6 +141,7 @@ class DailyFinancialReconciliationService
             );
 
             DB::transaction(function () use ($run, $cutoff) {
+                app(\App\Services\Finance\FinancialOperationLock::class)->acquire(\App\Services\Finance\FinancialOperationLock::PAYOUT_INTEGRITY);
                 $run->forceFill([
                     'snapshot_started_at' => now(),
                     'snapshot_metadata' => [

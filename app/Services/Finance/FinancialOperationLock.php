@@ -7,6 +7,8 @@ use RuntimeException;
 
 class FinancialOperationLock
 {
+    public const PAYOUT_INTEGRITY = 'payout_integrity';
+
     public function acquire(string $name): void
     {
         if (DB::transactionLevel() === 0) {

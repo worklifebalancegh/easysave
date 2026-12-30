@@ -350,6 +350,7 @@ class FinancialExceptionWorkflowService
     private function lock(
         FinancialReconciliationException $exception
     ): FinancialReconciliationException {
+        app(\App\Services\Finance\FinancialOperationLock::class)->acquire(\App\Services\Finance\FinancialOperationLock::PAYOUT_INTEGRITY);
         return FinancialReconciliationException::query()
             ->with('run')
             ->lockForUpdate()

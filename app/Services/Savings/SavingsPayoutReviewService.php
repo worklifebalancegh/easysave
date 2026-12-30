@@ -183,8 +183,7 @@ class SavingsPayoutReviewService
                 $assessment = $this->revalidation
                     ->assess($payout);
 
-                $previous = $recommendation->assessment_snapshot['integrity_fingerprint'] ?? null;
-                if (!is_string($previous) || !hash_equals($previous, $assessment['integrity_fingerprint'])) {
+                if (!PayoutAuthorizationEvidence::matches($recommendation->assessment_snapshot, $assessment)) {
                     $this->rejectAction('Financial review evidence has changed or predates integrity checks. Flag an exception and reopen for fresh review.');
                 }
 
@@ -497,6 +496,8 @@ class SavingsPayoutReviewService
             $permission,
             $callback
         ) {
+
+            app(\App\Services\Finance\FinancialOperationLock::class)->acquire(\App\Services\Finance\FinancialOperationLock::PAYOUT_INTEGRITY);
 
             // Follow the customer-first locking convention.
 

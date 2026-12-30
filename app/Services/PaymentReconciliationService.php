@@ -25,6 +25,7 @@ class PaymentReconciliationService
             $walletTransaction,
             $officer
         ) {
+            app(\App\Services\Finance\FinancialOperationLock::class)->acquire(\App\Services\Finance\FinancialOperationLock::PAYOUT_INTEGRITY);
             $payment = Payment::query()
                 ->lockForUpdate()
                 ->findOrFail($payment->id);

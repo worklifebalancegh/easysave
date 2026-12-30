@@ -47,6 +47,8 @@ class ManualPaymentVerificationService
 
         DB::transaction(function () use ($payment, $admin) {
 
+            app(\App\Services\Finance\FinancialOperationLock::class)->acquire(\App\Services\Finance\FinancialOperationLock::PAYOUT_INTEGRITY);
+
             /*
              * 1. Lock the payment.
              */
@@ -436,6 +438,7 @@ class ManualPaymentVerificationService
             $admin,
             $reason
         ) {
+            app(\App\Services\Finance\FinancialOperationLock::class)->acquire(\App\Services\Finance\FinancialOperationLock::PAYOUT_INTEGRITY);
             $payment = Payment::query()
                 ->lockForUpdate()
                 ->findOrFail($payment->id);

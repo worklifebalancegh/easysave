@@ -205,6 +205,68 @@ class SavingsPayoutRevalidationService
         ];
     }
 
+    /**
+     * Pre-reservation guard for Phase 3D.4B. This does not post funds.
+     * Call as the first operation of a fresh outer transaction. Keep that
+     * transaction open until the future reservation journal is committed.
+     */
+    public function assertAuthorizedForReservation(SavingsPayoutRequest $payout): array
+    {
+        if (DB::transactionLevel() < 1) {
+            throw new LogicException('Reservation revalidation requires a transaction.');
+        }
+
+        app(\App\Services\Finance\FinancialOperationLock::class)
+            ->acquire(\App\Services\Finance\FinancialOperationLock::PAYOUT_INTEGRITY);
+
+        // Use the same lock order as administrative review.
+        User::query()->lockForUpdate()->findOrFail($payout->user_id);
+        CustomerProfile::query()->where('user_id', $payout->user_id)->lockForUpdate()->firstOrFail();
+        SavingsChallenge::query()->lockForUpdate()->findOrFail($payout->savings_challenge_id);
+        CustomerPayoutAccount::query()->lockForUpdate()->findOrFail($payout->customer_payout_account_id);
+        \App\Models\SavingsChallengeMaturity::query()
+            ->where('savings_challenge_id', $payout->savings_challenge_id)
+            ->lockForUpdate()->firstOrFail();
+        // Re-read the current payout rather than trusting a stale model.
+        $payout = SavingsPayoutRequest::query()->lockForUpdate()->findOrFail($payout->id);
+        if ($payout->status !== \App\Enums\SavingsPayoutStatus::Authorized
+            || !$payout->admin_authorized_at || !$payout->authorized_by
+            || !$payout->reviewed_at || !$payout->reviewed_by
+            || (int) $payout->review_round < 1
+            || (int) $payout->assigned_to !== (int) $payout->reviewed_by
+            || (int) $payout->authorized_by === (int) $payout->reviewed_by
+            || (int) $payout->authorized_by === (int) $payout->user_id
+            || (int) $payout->reviewed_by === (int) $payout->user_id
+            || $payout->active_slot !== 1
+            || $payout->financialPostings()->exists() || $payout->disbursements()->exists()) {
+            $this->reject('A current, independently authorized, unreserved payout is required.');
+        }
+
+        $reviews = $payout->reviews()
+            ->where('review_round', $payout->review_round)
+            ->whereIn('decision', ['recommend_approval', 'authorize'])
+            ->get();
+        $recommendations = $reviews->where('decision', 'recommend_approval');
+        $authorizations = $reviews->where('decision', 'authorize');
+        if ($recommendations->count() !== 1 || $authorizations->count() !== 1) {
+            $this->reject('Current review and authorization evidence is incomplete.');
+        }
+        $recommendation = $recommendations->first();
+        $authorization = $authorizations->first();
+        if ((int) $recommendation->officer_id !== (int) $payout->reviewed_by
+            || (int) $authorization->officer_id !== (int) $payout->authorized_by) {
+            $this->reject('Authorization officer evidence is inconsistent.');
+        }
+
+        $current = $this->assess($payout);
+        if (!PayoutAuthorizationEvidence::matches($recommendation->assessment_snapshot, $current)
+            || !PayoutAuthorizationEvidence::matches($authorization->assessment_snapshot, $current)) {
+            $this->reject('Authorization evidence is stale or missing. Hold and reopen for a fresh review.');
+        }
+
+        return $current;
+    }
+
     private function reject(string $message): never
     {
         throw ValidationException::withMessages([

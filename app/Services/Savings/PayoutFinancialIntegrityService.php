@@ -2,7 +2,7 @@
 
 namespace App\Services\Savings;
 
-use App\Models\{SavingsChallenge, SavingsPayoutRequest, CustomerPayoutAccount, SavingsChallengeMaturity, FinancialReconciliationException};
+use App\Models\{SavingsChallenge, SavingsPayoutRequest, CustomerPayoutAccount, SavingsChallengeMaturity};
 use App\Services\SavingsScheduleFingerprint;
 use App\Services\Finance\{LedgerJournalSealService, ContributionPostingIntegrityService};
 use Illuminate\Support\Facades\DB;
@@ -15,6 +15,7 @@ class PayoutFinancialIntegrityService
         private SavingsScheduleFingerprint $schedules,
         private LedgerJournalSealService $seals,
         private ContributionPostingIntegrityService $contributions,
+        private PayoutExceptionPolicy $exceptions,
     ) {}
 
     // Caller must hold customer, profile, challenge, account, maturity and payout locks.
@@ -28,10 +29,7 @@ class PayoutFinancialIntegrityService
         if (!hash_equals((string) $challenge->schedule_hash, $schedule) || !hash_equals((string) $acceptance->schedule_hash, $schedule)) {
             $this->reject('Accepted savings schedule integrity failure.');
         }
-        // Conservative initial policy: any unresolved reconciliation exception blocks authorization.
-        if (FinancialReconciliationException::query()->where('status', '!=', 'resolved')->exists()) {
-            $this->reject('Unresolved financial reconciliation exceptions require investigation before payout authorization.');
-        }
+        $this->exceptions->assertClear((int) $challenge->user_id);
         $payments = $challenge->payments()->where('status', 'approved')->orderBy('id')->get();
         $evidence = [];
         foreach ($payments as $payment) {

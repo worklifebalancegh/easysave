@@ -20,6 +20,15 @@ class FinancialReconciliationService
         User $officer,
         CarbonImmutable $asOf
     ): FinancialReconciliationRun {
+        // Legacy engine: share the gate with the active daily engine.
+        return DB::transaction(function () use ($officer, $asOf) {
+            app(\App\Services\Finance\FinancialOperationLock::class)->acquire(\App\Services\Finance\FinancialOperationLock::PAYOUT_INTEGRITY);
+            return $this->runLocked($officer, $asOf);
+        });
+    }
+
+    private function runLocked(User $officer, CarbonImmutable $asOf): FinancialReconciliationRun
+    {
         $run = new FinancialReconciliationRun();
 
         $run->forceFill([
