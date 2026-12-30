@@ -4,11 +4,11 @@
         $officer = auth()->user();
         $canProcess = $officer->can('savings-payouts.process') && !$officer->hasRole('customer')
             && !in_array((int) $officer->id, [(int) $payout->user_id, (int) $payout->assigned_to, (int) $payout->reviewed_by, (int) $payout->authorized_by], true);
-        $enabled = app()->environment('local','testing') && config('payouts.financial_processing_enabled') && !config('payouts.settlement_enabled');
+        $enabled = app()->environment('local','testing') && config('payouts.financial_processing_enabled');
     @endphp
     <section class="rounded-2xl border bg-white p-6 space-y-4">
         <h2 class="font-bold">Manual Disbursement — Development Simulation</h2>
-        <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Use synthetic references and evidence only. No provider is called; no real money should be sent. Settlement remains disabled.</p>
+        <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Use synthetic references and evidence only. No provider is called; no real money should be sent. Settlement is a separate test verification action.</p>
         @if($d)
             <dl class="grid gap-3 sm:grid-cols-2 text-sm">
                 <div><dt class="text-slate-500">Instruction</dt><dd>{{ $d->reference }}</dd></div>
@@ -43,7 +43,7 @@
                         <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-white">Record Test Transfer</button>
                     </form>
                 @elseif($d->status === \App\Enums\PayoutDisbursementStatus::TransferRecorded)
-                    <p class="text-sm font-semibold text-emerald-800">Evidence recorded. Awaiting independent settlement verification in the next release.</p>
+                    <p class="text-sm font-semibold text-emerald-800">Evidence recorded. Awaiting independent settlement verification.</p>
                 @endif
                 @if(in_array($d->status, [\App\Enums\PayoutDisbursementStatus::Prepared, \App\Enums\PayoutDisbursementStatus::InProgress, \App\Enums\PayoutDisbursementStatus::TransferRecorded], true))
                     <form method="POST" action="{{ route('admin.savings-payouts.disbursement.hold',$payout) }}" class="space-y-3 border-t pt-4">

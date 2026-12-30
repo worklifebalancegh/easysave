@@ -161,6 +161,7 @@ class DailyFinancialReconciliationService
                 $this->checkApprovedPayments($run, $cutoff);
 
                 $this->checkCustomerLiability($run, $cutoff);
+                $this->checkPayoutPayable($run, $cutoff);
 
                 $this->subledgerIntegrity->check(
                     $run,
@@ -290,6 +291,19 @@ class DailyFinancialReconciliationService
                         $this->check($run, $reservationValid, 'PAYOUT_RESERVATION_INTEGRITY',
                             'Reservation journal seal and payout linkage must be valid.',
                             'ledger_transactions', (int) $journal->id, severity: 'critical');
+                    }
+                    if ($journal->transaction_type === 'payout_settlement') {
+                        $valid = true;
+                        try {
+                            app(LedgerJournalSealService::class)->assertSealValid($journal);
+                            app(PayoutSettlementJournalIntegrityService::class)->assertPosted($journal);
+                        } catch (\RuntimeException | \InvalidArgumentException $exception) {
+                            report($exception);
+                            $valid = false;
+                        }
+                        $this->check($run,$valid,'PAYOUT_SETTLEMENT_INTEGRITY',
+                            'Settlement seal and payout linkage must be valid.',
+                            'ledger_transactions',(int) $journal->id,severity:'critical');
                     }
                 }
             });
@@ -458,6 +472,35 @@ class DailyFinancialReconciliationService
             'payments',
             $payment->id
         );
+    }
+
+    private function checkPayoutPayable(FinancialReconciliationRun $run, CarbonImmutable $cutoff): void
+    {
+        $account = LedgerAccount::query()->where('code','2003')->where('currency','GHS')->firstOrFail();
+        $gl = '0.00';
+        foreach (DB::table('ledger_entries as e')->join('ledger_transactions as j','j.id','=','e.ledger_transaction_id')
+            ->where('e.ledger_account_id',$account->id)->where('j.posted_at','<=',$cutoff)
+            ->select('e.side','e.amount')->cursor() as $line) {
+            $gl = $line->side === 'credit' ? bcadd($gl,(string)$line->amount,2) : bcsub($gl,(string)$line->amount,2);
+        }
+        $expected = '0.00';
+        $valid = $account->type === 'liability';
+        // As-of posting history, not today's mutable request status.
+        foreach (DB::table('savings_payout_postings')->where('posted_at','<=',$cutoff)
+            ->select('posting_type','currency','amount')->cursor() as $posting) {
+            if ($posting->currency !== 'GHS' || !in_array($posting->posting_type,['reservation','settlement'],true)
+                || bccomp((string)$posting->amount,'0.00',2) <= 0) {
+                $valid = false;
+                continue;
+            }
+            $expected = $posting->posting_type === 'reservation'
+                ? bcadd($expected,(string)$posting->amount,2) : bcsub($expected,(string)$posting->amount,2);
+        }
+        $passed = $valid && bccomp($expected,'0.00',2) >= 0 && bccomp($gl,$expected,2) === 0;
+        $this->recorder->record(run:$run,code:'PAYOUT_PAYABLE_MISMATCH',referenceType:'ledger_accounts',
+            referenceId:(int)$account->id,result:$passed?'passed':'failed',
+            description:'Withdrawals payable must equal reservations less settlements at the cutoff.',
+            expected:$expected,actual:$gl,severity:'critical',version:1);
     }
 
     private function checkCustomerLiability(

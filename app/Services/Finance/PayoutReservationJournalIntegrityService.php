@@ -30,7 +30,7 @@ final class PayoutReservationJournalIntegrityService
 
         $payout = SavingsPayoutRequest::query()->findOrFail((int) $matches[1]);
         $this->require($journal->event_key === self::eventKey((int) $payout->id)
-            && in_array($payout->status, [SavingsPayoutStatus::Authorized, SavingsPayoutStatus::Approved, SavingsPayoutStatus::Processing], true)
+            && in_array($payout->status, [SavingsPayoutStatus::Authorized, SavingsPayoutStatus::Approved, SavingsPayoutStatus::Processing, SavingsPayoutStatus::Settled], true)
             && $payout->active_slot === 1
             && $payout->type === 'maturity' && $payout->currency === 'GHS'
             && $payout->authorized_by && $payout->reviewed_by
@@ -92,7 +92,7 @@ final class PayoutReservationJournalIntegrityService
     {
         $payout = $this->assertValid($journal);
         $posting = $payout->reservationPosting()->firstOrFail();
-        $this->require(in_array($payout->status, [SavingsPayoutStatus::Approved, SavingsPayoutStatus::Processing], true)
+        $this->require(in_array($payout->status, [SavingsPayoutStatus::Approved, SavingsPayoutStatus::Processing, SavingsPayoutStatus::Settled], true)
             && $posting->posting_type === SavingsPayoutPostingType::Reservation
             && (int) $posting->ledger_transaction_id === (int) $journal->id
             && (int) $posting->posted_by === (int) $journal->posted_by
@@ -109,9 +109,20 @@ final class PayoutReservationJournalIntegrityService
             $d = $instructions->first();
             $this->require($d->active_slot === 1 && $d->currency === $payout->currency
                 && bccomp($d->amount, $payout->net_amount, 2) === 0
-                && in_array($d->status->value, ['prepared','in_progress','transfer_recorded','uncertain'], true)
+                && in_array($d->status->value, ($payout->status === SavingsPayoutStatus::Settled ? ['settled'] : ['prepared','in_progress','transfer_recorded','uncertain']), true)
                 && !in_array((int) $d->prepared_by, [(int) $payout->user_id,(int) $payout->assigned_to,(int) $payout->reviewed_by,(int) $payout->authorized_by], true),
                 'Invalid processing instruction linkage.');
+            if ($payout->status === SavingsPayoutStatus::Settled) {
+                $settlement = $payout->settlementPosting()->firstOrFail();
+                $this->require($d->settled_at !== null && $payout->settled_at !== null
+                    && $d->settled_at->equalTo($payout->settled_at)
+                    && (int) $settlement->posted_by === (int) $d->verified_by
+                    && $settlement->currency === $payout->currency
+                    && bccomp($settlement->amount, $payout->net_amount, 2) === 0,
+                    'Settled payout must have matching settlement evidence.');
+            } else {
+                $this->require(!$payout->settlementPosting()->exists(), 'Processing payout has an orphan settlement posting.');
+            }
         }
     }
 

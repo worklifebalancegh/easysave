@@ -31,6 +31,7 @@
             'authorized' => 'Authorized',
             'approved' => 'Funds Reserved',
             'processing' => 'Disbursement In Progress',
+            'settled' => 'Settled',
             'exception' => 'Exceptions',
         ] as $status => $label)
 

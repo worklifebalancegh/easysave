@@ -25,9 +25,8 @@ final class SavingsPayoutReservationService
     public function reserve(User $actor, SavingsPayoutRequest $payout): SavingsPayoutPosting
     {
         abort_unless(app()->environment('local', 'testing')
-            && config('payouts.financial_processing_enabled', false)
-            && !config('payouts.settlement_enabled', false), 503,
-            'Reservation is available only in enabled development/testing environments; settlement must remain disabled.');
+            && config('payouts.financial_processing_enabled', false), 503,
+            'Reservation is available only in enabled development/testing environments.');
         abort_unless(in_array(DB::getDriverName(), ['mysql', 'mariadb'], true), 503, 'Reservation requires MySQL or MariaDB.');
         $this->assertOfficer($actor);
 

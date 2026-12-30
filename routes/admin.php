@@ -33,6 +33,7 @@ use App\Http\Controllers\Admin\SavingsOperationsController;
 use App\Http\Controllers\Admin\SavingsMaturityController;
 use App\Http\Controllers\Admin\SavingsPayoutController;
 use App\Http\Controllers\Admin\PayoutDisbursementController;
+use App\Http\Controllers\Admin\PayoutSettlementController;
 use App\Http\Controllers\Admin\SavingsChallengeCompletionController;
 
 
@@ -801,6 +802,7 @@ Route::middleware([
             Route::post('/{payout}/disbursement/record', [PayoutDisbursementController::class, 'record'])->middleware('permission:savings-payouts.process')->name('disbursement.record');
             Route::post('/{payout}/disbursement/hold', [PayoutDisbursementController::class, 'hold'])->middleware('permission:savings-payouts.process')->name('disbursement.hold');
             Route::get('/{payout}/disbursement/evidence', [PayoutDisbursementController::class, 'evidence'])->middleware('permission:savings-payouts.process|savings-payouts.settle')->name('disbursement.evidence');
+            Route::post('/{payout}/settle', [PayoutSettlementController::class, 'settle'])->middleware('permission:savings-payouts.settle')->name('settle');
 
             Route::post(
                 '/{payout}/reject',

@@ -11,7 +11,8 @@ class LedgerJournalSealService
 {
     public function __construct(
         private readonly ContributionPostingIntegrityService $integrity,
-        private readonly PayoutReservationJournalIntegrityService $reservationIntegrity
+        private readonly PayoutReservationJournalIntegrityService $reservationIntegrity,
+        private readonly PayoutSettlementJournalIntegrityService $settlementIntegrity
     ) {}
 
     public function seal(
@@ -40,8 +41,10 @@ class LedgerJournalSealService
         $version = $this->versionFor($journal);
         if ($version === 1) {
             $this->integrity->assertValid($journal);
-        } else {
+        } elseif ($version === 2) {
             $this->reservationIntegrity->assertValid($journal);
+        } else {
+            $this->settlementIntegrity->assertValid($journal);
         }
 
         $snapshot = $this->snapshot($journal, $version);
@@ -99,6 +102,8 @@ class LedgerJournalSealService
 
         if ($version === 2) {
             $this->reservationIntegrity->assertValid($journal);
+        } elseif ($version === 3) {
+            $this->settlementIntegrity->assertValid($journal);
         }
         $snapshot = $this->snapshot($journal, $version);
 
@@ -233,6 +238,7 @@ class LedgerJournalSealService
         return match ($journal->transaction_type) {
             'contribution' => 1,
             'payout_reservation' => 2,
+            'payout_settlement' => 3,
             default => throw new RuntimeException('Unsupported journal type.'),
         };
     }

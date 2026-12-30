@@ -103,6 +103,7 @@ class SavingsPayoutController extends Controller
             'authorized',
             'approved',
             'processing',
+            'settled',
             'exception',
             'rejected',
         ] as $status) {
@@ -156,6 +157,8 @@ class SavingsPayoutController extends Controller
             'reviews.officer',
             'events.actor',
             'reservationPosting.ledgerTransaction.seal',
+            'settlementPosting.ledgerTransaction.seal',
+            'activeDisbursement.verifyingOfficer',
             'activeDisbursement.sourceAccount',
             'activeDisbursement.preparingOfficer',
             'activeDisbursement.recordingOfficer',

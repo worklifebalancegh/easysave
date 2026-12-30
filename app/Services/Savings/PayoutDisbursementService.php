@@ -103,8 +103,7 @@ final class PayoutDisbursementService
 
     private function execute(User $actor, SavingsPayoutRequest $payout, callable $callback): void
     {
-        abort_unless(app()->environment('local','testing') && config('payouts.financial_processing_enabled')
-            && !config('payouts.settlement_enabled'), 503, 'Only development disbursement simulation is enabled.');
+        abort_unless(app()->environment('local','testing') && config('payouts.financial_processing_enabled'), 503, 'Only development disbursement simulation is enabled.');
         abort_unless(in_array(DB::getDriverName(), ['mysql','mariadb'], true), 503);
         $this->officer($actor);
         if (DB::transactionLevel() !== 0) throw new RuntimeException('A fresh transaction is required.');

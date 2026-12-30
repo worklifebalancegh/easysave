@@ -41,7 +41,7 @@ enum PayoutDisbursementStatus: string
                 'Instruction Cancelled',
 
             self::Settled =>
-                'Settled',
+                'Settled — Test',
 
         };
     }
@@ -52,7 +52,7 @@ enum PayoutDisbursementStatus: string
 
             self::Prepared => in_array($status, [self::InProgress, self::Uncertain], true),
             self::InProgress => in_array($status, [self::TransferRecorded, self::Uncertain], true),
-            self::TransferRecorded => $status === self::Uncertain,
+            self::TransferRecorded => in_array($status, [self::Uncertain, self::Settled], true),
 
             default => false,
 

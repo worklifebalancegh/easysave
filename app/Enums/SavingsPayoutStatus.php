@@ -25,7 +25,7 @@ enum SavingsPayoutStatus: string
             self::Authorized => 'Authorized',
             self::Approved => 'Approved — Funds Reserved',
             self::Processing => 'Processing',
-            self::Settled => 'Settled',
+            self::Settled => 'Settled — Test',
             self::Rejected => 'Rejected',
             self::Cancelled => 'Cancelled',
             self::Failed => 'Failed',
@@ -60,6 +60,7 @@ enum SavingsPayoutStatus: string
             ], true),
 
             self::Approved => $status === self::Processing,
+            self::Processing => $status === self::Settled,
 
             self::Exception => in_array($status, [
                 self::UnderReview,
@@ -106,7 +107,7 @@ enum SavingsPayoutStatus: string
                 'Your payout is being processed. Settlement has not yet been confirmed.',
 
             self::Settled =>
-                'Your payout has been successfully completed.',
+                'This test payout has been settled in the ledger. No real money was transferred.',
 
             self::Rejected =>
                 'Your payout request has been declined.',

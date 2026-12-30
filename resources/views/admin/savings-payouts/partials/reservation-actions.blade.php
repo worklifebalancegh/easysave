@@ -3,7 +3,7 @@
         <section class="rounded-2xl border bg-white p-6">
             <h2 class="font-bold">Financial Reservation</h2>
             <p class="mt-2 text-sm text-slate-600">Reserve the authorized amount from customer savings liability to withdrawals payable. No funds will be transferred.</p>
-            @if(app()->environment('local', 'testing') && config('payouts.financial_processing_enabled') && !config('payouts.settlement_enabled'))
+            @if(app()->environment('local', 'testing') && config('payouts.financial_processing_enabled'))
                 @if(in_array((int) auth()->id(), [(int) $payout->user_id, (int) $payout->assigned_to, (int) $payout->reviewed_by, (int) $payout->authorized_by], true))
                     <p class="mt-3 text-sm text-amber-800">A separate financial processing officer must reserve this payout.</p>
                 @else
@@ -35,6 +35,6 @@
         @else
             <p class="mt-2 text-sm text-red-800">Missing reservation evidence. Investigate immediately.</p>
         @endif
-        <p class="mt-3 text-sm">No transfer has been recorded. A manual test disbursement can be prepared below; settlement remains disabled.</p>
+        <p class="mt-3 text-sm">No transfer has been recorded. A manual test disbursement can be prepared below; settlement requires independent verification.</p>
     </section>
 @endif
