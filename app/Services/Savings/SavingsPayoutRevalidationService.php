@@ -15,7 +15,8 @@ class SavingsPayoutRevalidationService
 {
     public function __construct(
         private SavingsPayoutEligibilityService $eligibility,
-        private SavingsPayoutRequestService $requests
+        private SavingsPayoutRequestService $requests,
+        private PayoutFinancialIntegrityService $integrity
     ) {}
 
     public function assess(
@@ -184,10 +185,14 @@ class SavingsPayoutRevalidationService
             );
         }
 
+        $fingerprint = $this->integrity->fingerprint($challenge, $payout, $account, $maturity);
+
         // Return only non-sensitive review evidence.
 
         return [
             'eligible' => true,
+            'integrity_version' => 1,
+            'integrity_fingerprint' => $fingerprint,
             'customer_id' => $customer->id,
             'challenge_id' => $challenge->id,
             'maturity_id' => $maturity->id,

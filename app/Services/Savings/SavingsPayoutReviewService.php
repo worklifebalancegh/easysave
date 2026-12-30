@@ -183,6 +183,11 @@ class SavingsPayoutReviewService
                 $assessment = $this->revalidation
                     ->assess($payout);
 
+                $previous = $recommendation->assessment_snapshot['integrity_fingerprint'] ?? null;
+                if (!is_string($previous) || !hash_equals($previous, $assessment['integrity_fingerprint'])) {
+                    $this->rejectAction('Financial review evidence has changed or predates integrity checks. Flag an exception and reopen for fresh review.');
+                }
+
                 $this->recordReview(
                     $payout,
                     $officer,
@@ -515,6 +520,10 @@ class SavingsPayoutReviewService
                 ->findOrFail(
                     $payout->customer_payout_account_id
                 );
+
+            \App\Models\SavingsChallengeMaturity::query()
+                ->where('savings_challenge_id', $payout->savings_challenge_id)
+                ->lockForUpdate()->firstOrFail();
 
             $payout = SavingsPayoutRequest::query()
                 ->lockForUpdate()
