@@ -26,7 +26,7 @@
                 <a class="text-sm font-semibold text-blue-700" href="{{ route('admin.savings-payouts.disbursement.evidence', $payout) }}">Download recorded evidence</a>
             @endif
             @if($d->status === \App\Enums\PayoutDisbursementStatus::Uncertain)
-                <p class="text-sm text-amber-800 font-semibold">Held for investigation. No new instruction, retry, release or settlement is available in this release.</p>
+                <p class="text-sm text-amber-800 font-semibold">Held for investigation. Do not retry or settle. Independent reversal below is available only with verified no-transfer evidence and no recorded transfer.</p>
             @elseif($enabled && $canProcess && (int) $d->prepared_by === (int) $officer->id)
                 @if($d->status === \App\Enums\PayoutDisbursementStatus::Prepared)
                     <form method="POST" action="{{ route('admin.savings-payouts.disbursement.start',$payout) }}" class="space-y-3">

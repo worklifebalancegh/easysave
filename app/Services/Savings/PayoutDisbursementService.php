@@ -3,7 +3,7 @@
 namespace App\Services\Savings;
 
 use App\Enums\{PayoutDisbursementStatus as DS, SavingsPayoutStatus as PS};
-use App\Models\{User, CustomerProfile, CustomerPayoutAccount, SavingsChallenge, SavingsChallengeMaturity, SavingsPayoutRequest, PayoutDisbursement, ExternalFinancialAccount, LedgerAccount, SavingsPayoutEvent};
+use App\Models\{User, CustomerProfile, CustomerPayoutAccount, SavingsChallenge, SavingsChallengeMaturity, SavingsPayoutRequest, PayoutDisbursement, ExternalFinancialAccount, LedgerAccount, LedgerTransaction, SavingsPayoutEvent};
 use App\Services\Finance\{FinancialOperationLock, LedgerJournalSealService, PayoutReservationJournalIntegrityService, FinancialAuditService, CustomerLiabilityService};
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\{DB, Storage};
@@ -73,7 +73,8 @@ final class PayoutDisbursementService
             $d = $this->instruction($payout, $actor, DS::InProgress);
             $hash = hash_file('sha256', $file->getRealPath());
             $this->require(is_string($hash) && !PayoutDisbursement::query()->where('evidence_sha256', $hash)->exists()
-                && !PayoutDisbursement::query()->where('source_account_id', $d->source_account_id)->where('external_reference', $reference)->exists(),
+                && !PayoutDisbursement::query()->where('source_account_id', $d->source_account_id)->where('external_reference', $reference)->exists()
+                && !LedgerTransaction::query()->where('transaction_type','payout_reservation_reversal')->where('metadata->proof_sha256',$hash)->exists(),
                 'Transfer reference or evidence has already been used.');
             $ext = match ($file->getMimeType()) { 'application/pdf'=>'pdf', 'image/jpeg'=>'jpg', 'image/png'=>'png' };
             $path = Storage::disk('local')->putFileAs('payout-evidence/'.$d->reference, $file, Str::uuid().'.'.$ext);

@@ -30,8 +30,8 @@ final class PayoutReservationJournalIntegrityService
 
         $payout = SavingsPayoutRequest::query()->findOrFail((int) $matches[1]);
         $this->require($journal->event_key === self::eventKey((int) $payout->id)
-            && in_array($payout->status, [SavingsPayoutStatus::Authorized, SavingsPayoutStatus::Approved, SavingsPayoutStatus::Processing, SavingsPayoutStatus::Settled], true)
-            && $payout->active_slot === 1
+            && in_array($payout->status, [SavingsPayoutStatus::Authorized, SavingsPayoutStatus::Approved, SavingsPayoutStatus::Processing, SavingsPayoutStatus::Settled, SavingsPayoutStatus::Failed], true)
+            && ($payout->status === SavingsPayoutStatus::Failed ? $payout->active_slot === null : $payout->active_slot === 1)
             && $payout->type === 'maturity' && $payout->currency === 'GHS'
             && $payout->authorized_by && $payout->reviewed_by
             && $payout->admin_authorized_at && $payout->reviewed_at
@@ -92,7 +92,7 @@ final class PayoutReservationJournalIntegrityService
     {
         $payout = $this->assertValid($journal);
         $posting = $payout->reservationPosting()->firstOrFail();
-        $this->require(in_array($payout->status, [SavingsPayoutStatus::Approved, SavingsPayoutStatus::Processing, SavingsPayoutStatus::Settled], true)
+        $this->require(in_array($payout->status, [SavingsPayoutStatus::Approved, SavingsPayoutStatus::Processing, SavingsPayoutStatus::Settled, SavingsPayoutStatus::Failed], true)
             && $posting->posting_type === SavingsPayoutPostingType::Reservation
             && (int) $posting->ledger_transaction_id === (int) $journal->id
             && (int) $posting->posted_by === (int) $journal->posted_by
@@ -102,6 +102,18 @@ final class PayoutReservationJournalIntegrityService
             'Incomplete payout reservation linkage.');
 
         $instructions = $payout->disbursements()->get();
+        if ($payout->status === SavingsPayoutStatus::Failed) {
+            $reversal = $payout->reservationReversalPosting()->firstOrFail();
+            $this->require($reversal->amount === $payout->net_amount && $reversal->currency === 'GHS'
+                && (int) $reversal->ledgerTransaction->reversal_of_id === (int) $journal->id
+                && !$payout->settlementPosting()->exists()
+                && ($instructions->isEmpty() || ($instructions->count() === 1
+                    && $instructions->first()->active_slot === null
+                    && in_array($instructions->first()->status->value,['failed','cancelled'],true))),
+                'Failed payout lacks a valid reversal linkage.');
+            return;
+        }
+        $this->require(!$payout->reservationReversalPosting()->exists(), 'Orphan reversal posting.');
         if ($payout->status === SavingsPayoutStatus::Approved) {
             $this->require($instructions->isEmpty(), 'Reserved payout has an orphan disbursement instruction.');
         } else {

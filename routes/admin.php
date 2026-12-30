@@ -34,6 +34,7 @@ use App\Http\Controllers\Admin\SavingsMaturityController;
 use App\Http\Controllers\Admin\SavingsPayoutController;
 use App\Http\Controllers\Admin\PayoutDisbursementController;
 use App\Http\Controllers\Admin\PayoutSettlementController;
+use App\Http\Controllers\Admin\PayoutReversalController;
 use App\Http\Controllers\Admin\SavingsChallengeCompletionController;
 
 
@@ -803,6 +804,8 @@ Route::middleware([
             Route::post('/{payout}/disbursement/hold', [PayoutDisbursementController::class, 'hold'])->middleware('permission:savings-payouts.process')->name('disbursement.hold');
             Route::get('/{payout}/disbursement/evidence', [PayoutDisbursementController::class, 'evidence'])->middleware('permission:savings-payouts.process|savings-payouts.settle')->name('disbursement.evidence');
             Route::post('/{payout}/settle', [PayoutSettlementController::class, 'settle'])->middleware('permission:savings-payouts.settle')->name('settle');
+            Route::post('/{payout}/reverse-reservation', [PayoutReversalController::class, 'reverse'])->middleware('permission:savings-payouts.settle')->name('reverse-reservation');
+            Route::get('/{payout}/reversal-evidence', [PayoutReversalController::class, 'evidence'])->middleware('permission:savings-payouts.settle|savings-payouts.process')->name('reversal-evidence');
 
             Route::post(
                 '/{payout}/reject',

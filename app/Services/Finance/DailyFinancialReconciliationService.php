@@ -162,6 +162,7 @@ class DailyFinancialReconciliationService
 
                 $this->checkCustomerLiability($run, $cutoff);
                 $this->checkPayoutPayable($run, $cutoff);
+                $this->checkPayoutSourceOutflow($run, $cutoff);
 
                 $this->subledgerIntegrity->check(
                     $run,
@@ -304,6 +305,19 @@ class DailyFinancialReconciliationService
                         $this->check($run,$valid,'PAYOUT_SETTLEMENT_INTEGRITY',
                             'Settlement seal and payout linkage must be valid.',
                             'ledger_transactions',(int) $journal->id,severity:'critical');
+                    }
+                    if ($journal->transaction_type === 'payout_reservation_reversal') {
+                        $valid = true;
+                        try {
+                            app(LedgerJournalSealService::class)->assertSealValid($journal);
+                            app(PayoutReversalJournalIntegrityService::class)->assertPosted($journal);
+                        } catch (\RuntimeException | \InvalidArgumentException $exception) {
+                            report($exception);
+                            $valid = false;
+                        }
+                        $this->check($run,$valid,'PAYOUT_REVERSAL_INTEGRITY',
+                            'Reversal seal, original reservation and closed payout must agree.',
+                            'ledger_transactions',(int)$journal->id,severity:'critical');
                     }
                 }
             });
@@ -474,6 +488,27 @@ class DailyFinancialReconciliationService
         );
     }
 
+    private function checkPayoutSourceOutflow(FinancialReconciliationRun $run, CarbonImmutable $cutoff): void
+    {
+        // Internal only: compare recorded settled instructions against settlement cash credits by source.
+        $totals = DB::table('payout_disbursements')->where('status','settled')->where('settled_at','<=',$cutoff)
+            ->selectRaw('source_account_id, SUM(amount) AS total')->groupBy('source_account_id')->get();
+        foreach ($totals as $row) {
+            $expected = bcadd((string)$row->total,'0.00',2);
+            $actual = '0.00';
+            foreach (DB::table('ledger_entries as e')->join('ledger_transactions as j','j.id','=','e.ledger_transaction_id')
+                ->where('j.transaction_type','payout_settlement')->where('j.posted_at','<=',$cutoff)
+                ->where('j.metadata->source_account_id',(int)$row->source_account_id)->where('e.side','credit')
+                ->select('e.amount')->cursor() as $entry) {
+                $actual = bcadd($actual,(string)$entry->amount,2);
+            }
+            $this->recorder->record(run:$run,code:'PAYOUT_SOURCE_OUTFLOW_MISMATCH',referenceType:'external_financial_accounts',
+                referenceId:(int)$row->source_account_id,result:bccomp($expected,$actual,2)===0?'passed':'failed',
+                description:'Recorded settled instructions must equal internal settlement credits by source account.',
+                expected:$expected,actual:$actual,severity:'critical',version:1);
+        }
+    }
+
     private function checkPayoutPayable(FinancialReconciliationRun $run, CarbonImmutable $cutoff): void
     {
         $account = LedgerAccount::query()->where('code','2003')->where('currency','GHS')->firstOrFail();
@@ -488,7 +523,7 @@ class DailyFinancialReconciliationService
         // As-of posting history, not today's mutable request status.
         foreach (DB::table('savings_payout_postings')->where('posted_at','<=',$cutoff)
             ->select('posting_type','currency','amount')->cursor() as $posting) {
-            if ($posting->currency !== 'GHS' || !in_array($posting->posting_type,['reservation','settlement'],true)
+            if ($posting->currency !== 'GHS' || !in_array($posting->posting_type,['reservation','settlement','reservation_reversal'],true)
                 || bccomp((string)$posting->amount,'0.00',2) <= 0) {
                 $valid = false;
                 continue;
@@ -499,7 +534,7 @@ class DailyFinancialReconciliationService
         $passed = $valid && bccomp($expected,'0.00',2) >= 0 && bccomp($gl,$expected,2) === 0;
         $this->recorder->record(run:$run,code:'PAYOUT_PAYABLE_MISMATCH',referenceType:'ledger_accounts',
             referenceId:(int)$account->id,result:$passed?'passed':'failed',
-            description:'Withdrawals payable must equal reservations less settlements at the cutoff.',
+            description:'Withdrawals payable must equal reservations less settlements and reversals at the cutoff.',
             expected:$expected,actual:$gl,severity:'critical',version:1);
     }
 

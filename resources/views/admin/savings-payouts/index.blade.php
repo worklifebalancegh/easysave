@@ -32,6 +32,7 @@
             'approved' => 'Funds Reserved',
             'processing' => 'Disbursement In Progress',
             'settled' => 'Settled',
+            'failed' => 'Funds Restored',
             'exception' => 'Exceptions',
         ] as $status => $label)
 

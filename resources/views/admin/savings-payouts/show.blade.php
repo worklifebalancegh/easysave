@@ -268,6 +268,7 @@
     @include('admin.savings-payouts.partials.reservation-actions')
     @include('admin.savings-payouts.partials.disbursement-actions')
     @include('admin.savings-payouts.partials.settlement-actions')
+    @include('admin.savings-payouts.partials.reversal-actions')
 
     @include(
         'admin.savings-payouts.partials.review-history'

@@ -28,7 +28,7 @@ enum SavingsPayoutStatus: string
             self::Settled => 'Settled — Test',
             self::Rejected => 'Rejected',
             self::Cancelled => 'Cancelled',
-            self::Failed => 'Failed',
+            self::Failed => 'Failed — Funds Restored',
             self::Exception => 'Exception',
         };
     }
@@ -59,8 +59,8 @@ enum SavingsPayoutStatus: string
                 self::Approved,
             ], true),
 
-            self::Approved => $status === self::Processing,
-            self::Processing => $status === self::Settled,
+            self::Approved => in_array($status,[self::Processing,self::Failed],true),
+            self::Processing => in_array($status,[self::Settled,self::Failed],true),
 
             self::Exception => in_array($status, [
                 self::UnderReview,
@@ -76,6 +76,7 @@ enum SavingsPayoutStatus: string
         return in_array($this, [
             self::Rejected,
             self::Cancelled,
+            self::Failed,
         ], true);
     }
 
@@ -116,7 +117,7 @@ enum SavingsPayoutStatus: string
                 'Your payout request has been cancelled.',
 
             self::Failed =>
-                'Your payout could not be completed.',
+                'Your test payout could not be completed. Reserved savings were restored; you may request a new payout if eligible.',
 
             self::Exception =>
                 'Your payout requires additional verification.',

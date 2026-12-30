@@ -50,9 +50,10 @@ enum PayoutDisbursementStatus: string
     {
         return match ($this) {
 
-            self::Prepared => in_array($status, [self::InProgress, self::Uncertain], true),
+            self::Prepared => in_array($status, [self::InProgress, self::Uncertain, self::Cancelled], true),
             self::InProgress => in_array($status, [self::TransferRecorded, self::Uncertain], true),
             self::TransferRecorded => in_array($status, [self::Uncertain, self::Settled], true),
+            self::Uncertain => $status === self::Failed,
 
             default => false,
 

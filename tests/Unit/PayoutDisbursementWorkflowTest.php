@@ -19,6 +19,10 @@ final class PayoutDisbursementWorkflowTest extends TestCase
         self::assertTrue(DS::TransferRecorded->canTransitionTo(DS::Settled));
         self::assertFalse(DS::Uncertain->canTransitionTo(DS::InProgress));
         self::assertFalse(DS::Uncertain->releasesActiveSlot());
+        self::assertTrue(DS::Uncertain->canTransitionTo(DS::Failed));
+        self::assertTrue(DS::Prepared->canTransitionTo(DS::Cancelled));
+        self::assertTrue(PS::Failed->releasesRequestSlot());
+        self::assertFalse(DS::TransferRecorded->canTransitionTo(DS::Failed));
         self::assertFalse(PS::Processing->releasesRequestSlot());
     }
 }
