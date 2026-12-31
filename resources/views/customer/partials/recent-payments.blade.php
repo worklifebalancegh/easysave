@@ -29,7 +29,7 @@
                                 justify-center rounded-full
                                 bg-emerald-50 font-bold text-emerald-700">
 
-                        +
+                        {{ $payment->status === 'approved' ? '+' : '—' }}
 
                     </div>
 

@@ -25,7 +25,7 @@
     <div class="flex items-end justify-between gap-3">
         <div>
             <p class="text-xs text-slate-500">
-                Total Contributed
+                {{ $contributionLabel ?? 'Total Contributed' }}
             </p>
 
             <p class="mt-1 text-xl font-bold text-slate-900">

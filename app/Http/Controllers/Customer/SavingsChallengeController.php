@@ -140,7 +140,7 @@ class SavingsChallengeController extends Controller
 
 
 
-    public function mySavings(Request $request)
+    public function mySavings(Request $request, CustomerSavingsDashboardService $dashboardService)
     {
         $statuses = array_map(
             fn (Status $status) => $status->value,
@@ -195,9 +195,18 @@ class SavingsChallengeController extends Controller
             ->paginate(12)
             ->withQueryString();
 
+        $user = $request->user();
+        $ids = $challenges->getCollection()->modelKeys();
+        $verifiedByChallenge = $dashboardService->verifiedByChallenge($user, $ids);
+        $pendingByChallenge = $dashboardService->pendingByChallenge($user, $ids);
+        $canContribute = $user->hasRole('customer') && $user->hasVerifiedEmail()
+            && $user->is_active && !$user->must_change_password
+            && $user->account_status === 'approved'
+            && $user->customerProfile?->kyc_status === 'verified';
+
         return view(
             'customer.savings-challenges.index',
-            compact('challenges', 'statuses')
+            compact('challenges', 'statuses', 'verifiedByChallenge', 'pendingByChallenge', 'canContribute')
         );
     }
 
