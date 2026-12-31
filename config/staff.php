@@ -4,6 +4,7 @@
 // permissions are inspected, not silently overwritten.
 return [
     'roles' => [
+        'customer_onboarding_officer' => ['customers.onboard'],
         'customer_service_officer' => ['customers.view','customers.approve','customers.reject','kyc.view','kyc.review','kyc.documents.view','customers.history.view'],
         'savings_officer' => ['savings-challenges.view','savings-challenges.activate','savings-challenges.reject'],
         'payment_recording_officer' => ['payments.view','payments.record'],
@@ -29,6 +30,13 @@ return [
         'finance.ledger.view','finance.customer-balances.view','finance.reconciliation.view',
     ],
     'core_routes' => [
+        'admin.onboarding.index' => ['customers.onboard'],
+        'admin.onboarding.create' => ['customers.onboard'],
+        'admin.onboarding.store' => ['customers.onboard'],
+        'admin.onboarding.show' => ['customers.onboard'],
+        'admin.onboarding.invite' => ['customers.onboard'],
+        'admin.onboarding.prepare' => ['customers.onboard'],
+        'admin.onboarding.cancel' => ['customers.onboard'],
         'admin.dashboard' => ['admin.dashboard.view'],
         'admin.customers.index' => ['customers.view'],
         'admin.customers.show' => ['customers.view'],

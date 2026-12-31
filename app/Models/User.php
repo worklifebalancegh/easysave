@@ -71,6 +71,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'two_factor_recovery_codes',
         'verification_code',
         'staff_access_version',
+        'onboarded_by_staff_id',
         'code_expires_at',
         'code_sent_at',
     ];

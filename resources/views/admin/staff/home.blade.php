@@ -4,7 +4,7 @@
 @section('content')
 @php
     $workspaceGroups = collect($links)->filter(fn ($link) => \Illuminate\Support\Facades\Route::has($link['route']))->groupBy(fn ($link) => match (true) {
-        str_starts_with($link['route'], 'admin.customers.') => 'Customers',
+        str_starts_with($link['route'], 'admin.customers.'), str_starts_with($link['route'], 'admin.onboarding.') => 'Customers',
         str_starts_with($link['route'], 'admin.savings-payouts.') => 'Payouts',
         str_starts_with($link['route'], 'admin.savings-'), str_starts_with($link['route'], 'admin.payments.') => 'Savings & payments',
         str_starts_with($link['route'], 'admin.finance.') => 'Finance',

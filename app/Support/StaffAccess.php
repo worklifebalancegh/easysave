@@ -55,6 +55,7 @@ class StaffAccess
         $items = [
             ['Management Dashboard','admin.dashboard','admin.dashboard.view'],
             ['Customers','admin.customers.index','customers.view'],
+            ['Onboarding center','admin.onboarding.index','customers.onboard'],
             ['Savings Operations','admin.savings-operations.index','savings-challenges.view'],
             ['Payments','admin.payments.index','payments.view'],
             ['Record customer payment','admin.payments.record.index','payments.record'],

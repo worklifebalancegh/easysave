@@ -30,3 +30,30 @@ Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_chang
         Route::post('/{challenge}', [\App\Http\Controllers\Admin\PaymentRecordingController::class, 'store'])
             ->middleware(['password.confirm', 'throttle:10,1'])->name('store');
     });
+
+
+// Assisted onboarding: existing customer approval, KYC and savings approval remain separate.
+Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_change',
+    \App\Http\Middleware\EnsureAdministrativeAreaAccess::class, 'permission:customers.onboard'])
+    ->prefix('admin/onboarding')->name('admin.onboarding.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\CustomerOnboardingController::class, 'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\Admin\CustomerOnboardingController::class, 'create'])->middleware('password.confirm')->name('create');
+        Route::get('/customers/{customer}', [\App\Http\Controllers\Admin\CustomerOnboardingController::class, 'show'])->middleware('password.confirm')->name('show');
+        Route::middleware(['password.confirm', 'throttle:10,1'])->group(function () {
+            Route::post('/', [\App\Http\Controllers\Admin\CustomerOnboardingController::class, 'store'])->name('store');
+            Route::post('/customers/{customer}/invite', [\App\Http\Controllers\Admin\CustomerOnboardingController::class, 'invite'])->name('invite');
+            Route::post('/customers/{customer}/plans', [\App\Http\Controllers\Admin\CustomerOnboardingController::class, 'prepare'])->name('prepare');
+            Route::patch('/plans/{draft}/cancel', [\App\Http\Controllers\Admin\CustomerOnboardingController::class, 'cancel'])->name('cancel');
+        });
+    });
+
+Route::middleware(['web', 'auth', 'verified', 'role:customer', 'is_active',
+    'force_password_change', 'customer.profile.completed'])
+    ->prefix('account/prepared-savings')->name('customer.onboarding.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Customer\AssistedEnrollmentController::class, 'index'])->name('index');
+        Route::get('/{draft}', [\App\Http\Controllers\Customer\AssistedEnrollmentController::class, 'show'])->name('show');
+        Route::post('/{draft}/accept', [\App\Http\Controllers\Customer\AssistedEnrollmentController::class, 'accept'])
+            ->middleware(['customer.eligible', 'throttle:10,1'])->block(10, 10)->name('accept');
+        Route::patch('/{draft}/decline', [\App\Http\Controllers\Customer\AssistedEnrollmentController::class, 'decline'])
+            ->middleware('throttle:10,1')->name('decline');
+    });

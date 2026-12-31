@@ -38,6 +38,12 @@
             'icon' => 'target',
         ],
         [
+            'label' => 'Prepared savings plans',
+            'url' => route('customer.onboarding.index'),
+            'active' => request()->routeIs('customer.onboarding.*'),
+            'icon' => 'target',
+        ],
+        [
             'label' => 'My Savings',
             'url' => '/my-savings',
             'active' => request()->is('my-savings*'),

@@ -6,6 +6,7 @@
     $selectedRole = old('role', $staff?->getRoleNames()->first(fn ($name) => $name !== 'staff') ?? '');
     $selectedExtras = old('role') !== null ? old('permissions', []) : ($staff?->getDirectPermissions()->pluck('name')->all() ?? []);
     $roleLabels = [
+        'customer_onboarding_officer' => 'Customer onboarding officer',
         'customer_service_officer' => 'Customer service officer',
         'savings_officer' => 'Savings officer',
         'payment_recording_officer' => 'Payment recording officer',

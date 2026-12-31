@@ -10,7 +10,7 @@
         $overview = $navItem('My workspace', 'staff.home');
         foreach (\App\Support\StaffAccess::links($adminUser) as $link) {
             $group = match (true) {
-                str_starts_with($link['route'], 'admin.customers.') => 'Customers',
+                str_starts_with($link['route'], 'admin.customers.'), str_starts_with($link['route'], 'admin.onboarding.') => 'Customers',
                 str_starts_with($link['route'], 'admin.savings-payouts.') => 'Payouts',
                 str_starts_with($link['route'], 'admin.savings-'), str_starts_with($link['route'], 'admin.payments.') => 'Savings & payments',
                 str_starts_with($link['route'], 'admin.finance.') => 'Finance',
@@ -24,6 +24,7 @@
         $overview = $navItem('Dashboard', 'admin.dashboard', 'admin.dashboard.view');
         $groups = [
             'Customers' => [
+                $navItem('Onboarding center', 'admin.onboarding.index', 'customers.onboard'),
                 $navItem('All customers', 'admin.customers.index', 'customers.view'),
                 $navItem('Pending approvals', 'admin.customers.index', 'customers.view', 'admin.customers.index', ['status' => 'pending']),
                 $navItem('KYC reviews', 'admin.customers.index', 'customers.view', 'admin.customers.index', ['kyc' => 'pending']),
