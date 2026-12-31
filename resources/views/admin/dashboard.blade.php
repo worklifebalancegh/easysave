@@ -13,6 +13,8 @@
     $liability = $dashboard['liability'];
     $contributions = $dashboard['contributions'];
     $support = $dashboard['support'];
+    $payouts = $dashboard['payouts'];
+    $liabilityBreakdown = $dashboard['liability_breakdown'];
 
     // Format decimal money values without converting
     // large financial amounts to floating point.
@@ -158,6 +160,15 @@
 
             </div>
 
+            <div>
+                <label for="group" class="mb-2 block text-xs font-semibold">Group by</label>
+                <select id="group" name="group" class="rounded-xl border-slate-300 text-sm">
+                    @foreach(['auto' => 'Automatic', 'day' => 'Daily', 'week' => 'Weekly', 'month' => 'Monthly'] as $key => $label)
+                        <option value="{{ $key }}" @selected($group === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+
             <button class="rounded-xl bg-emerald-700
                            px-5 py-2.5 text-sm
                            font-semibold text-white">
@@ -167,6 +178,13 @@
             </button>
 
         </form>
+
+        <a href="{{ route('admin.dashboard', [
+            'period' => 'custom', 'group' => $dashboard['group'], 'export' => 'csv',
+            'from' => $from->toDateString(), 'to' => $to->toDateString(),
+        ]) }}" class="mt-4 inline-flex rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-emerald-700">
+            Download Management Report (CSV)
+        </a>
 
         @if($errors->any())
 
@@ -183,9 +201,9 @@
 
         <p class="mt-4 text-xs text-slate-500">
 
-            Date filters apply to registrations and contribution
-            performance. Balances, challenge statuses and
-            operational queues reflect the current position.
+            Date filters apply to registrations, gross contributions, new payout requests and recorded test settlements.
+            Balances, product performance, payout status totals and operational queues reflect the current position.
+            Weekly buckets start Monday; first and last buckets include only the selected dates. CSV exports aggregate authorized data only.
 
         </p>
 
@@ -200,7 +218,7 @@
 
             <p class="text-sm text-emerald-200">
 
-                Total Customer Savings Liability
+                Customer Savings Subledger
 
             </p>
 
@@ -213,17 +231,36 @@
 
             <p class="mt-2 text-xs text-emerald-200">
 
-                Net customer subledger balance.
+                Net recorded customer savings, excluding amounts moved to withdrawals payable.
                 This is not company revenue or available cash.
 
             </p>
 
-            @if(bccomp($liability, '0', 2) < 0)
+            <div class="mt-5 grid gap-4 border-t border-emerald-700 pt-5 sm:grid-cols-2">
+                <div>
+                    <p class="text-xs text-emerald-200">Withdrawals payable (GL 2003)</p>
+                    <p class="mt-1 text-xl font-bold">
+                        {{ $liabilityBreakdown['withdrawals_payable'] === null ? 'Unavailable' : 'GHS '.$money($liabilityBreakdown['withdrawals_payable']) }}
+                    </p>
+                </div>
+                <div>
+                    <p class="text-xs text-emerald-200">Combined recorded obligation</p>
+                    <p class="mt-1 text-xl font-bold">
+                        {{ $liabilityBreakdown['combined'] === null ? 'Unavailable' : 'GHS '.$money($liabilityBreakdown['combined']) }}
+                    </p>
+                </div>
+            </div>
+            <p class="mt-3 text-xs text-emerald-200">Subledger plus GHS withdrawals payable; not a reconciliation, cash availability or production settlement certificate.</p>
+            @if($liabilityBreakdown['withdrawals_payable'] === null)
+                <p class="mt-3 rounded-lg bg-amber-100 p-3 text-sm text-amber-900">GL 2003 is missing, duplicated or invalid. Verify the earlier payout reservation migration and account mapping.</p>
+            @endif
+
+            @if(bccomp($liability, '0', 2) < 0 || ($liabilityBreakdown['withdrawals_payable'] !== null && bccomp($liabilityBreakdown['withdrawals_payable'], '0', 2) < 0))
 
                 <div class="mt-4 rounded-xl bg-red-100
                             p-4 text-sm font-semibold text-red-800">
 
-                    Negative aggregate savings liability detected.
+                    Negative recorded liability component detected.
                     Refer to the finance team for investigation.
 
                 </div>
@@ -381,6 +418,10 @@
         </div>
 
     </div>
+
+    @if($payouts !== null)
+        @include('admin.dashboard.partials.payout-performance', ['payouts' => $payouts, 'money' => $money])
+    @endif
 
     {{-- Savings performance --}}
 
@@ -556,6 +597,22 @@
     {{-- Customer acquisition --}}
 
     @if($customers !== null)
+        <section class="rounded-2xl border bg-white p-6">
+            <h3 class="font-bold">Customer registrations</h3>
+            <p class="mt-1 text-sm text-slate-500">{{ number_format($customers['new_customers']) }} registrations in the selected period, grouped {{ $dashboard['group'] === 'day' ? 'daily' : ($dashboard['group'] === 'week' ? 'weekly' : 'monthly') }}.</p>
+            <details class="mt-4">
+                <summary class="cursor-pointer text-sm font-semibold text-emerald-700">View registration trend</summary>
+                <div class="mt-3 divide-y">
+                    @foreach($customers['chart'] as $item)
+                        <div class="flex justify-between py-2 text-sm">
+                            <span>{{ $item['label'] }}</span>
+                            <strong>{{ number_format((int) $item['amount']) }}</strong>
+                        </div>
+                    @endforeach
+                </div>
+            </details>
+        </section>
+
 
         @include(
             'admin.dashboard.partials.recent-customers',

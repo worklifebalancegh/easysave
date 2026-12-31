@@ -3,6 +3,9 @@
 namespace App\Services\Admin;
 
 use App\Models\CustomerLedgerEntry;
+use App\Models\FinancialReconciliationException;
+use App\Enums\SavingsPayoutStatus;
+use Illuminate\Database\Eloquent\Builder;
 use App\Models\CustomerProfile;
 use App\Models\Payment;
 use App\Models\SavingsChallenge;
@@ -17,7 +20,8 @@ class OperationalDashboardService
     public function overview(
         User $actor,
         CarbonImmutable $from,
-        CarbonImmutable $to
+        CarbonImmutable $to,
+        string $group = 'auto'
     ): array {
 
         abort_unless(
@@ -34,7 +38,14 @@ class OperationalDashboardService
 
         $end = $to->addDay()->startOfDay()->utc();
 
+        $group = $group === 'auto' ? ((int) $start->diffInDays($end) <= 31 ? 'day' : 'month') : $group;
+        abort_unless(in_array($group, ['day', 'week', 'month'], true), 422);
+
         $data = [
+            'group' => $group,
+            'liability_breakdown' => null,
+            'payouts' => null,
+            'finance_exceptions' => null,
             'customers' => null,
             'savings' => null,
             'payments' => null,
@@ -56,10 +67,11 @@ class OperationalDashboardService
 
             $data['customers'] = $this->customerMetrics(
                 $start,
-                $end
+                $end,
+                $group
             );
 
-            $data['recentCustomers'] = User::role('customer')
+            $data['recentCustomers'] = $this->customerQuery()
                 ->with('customerProfile')
                 ->latest('created_at')
                 ->latest('id')
@@ -111,8 +123,31 @@ class OperationalDashboardService
                 'label' => 'Active challenges ending within 30 days',
                 'count' => $data['savings']['upcoming_end_dates'],
                 'route' => 'admin.savings-challenges.index',
-                'parameters' => ['status' => 'active'],
+                'parameters' => ['monitor' => 'ending_30_days'],
             ];
+        }
+
+        if ($data['savings'] !== null) {
+            $monitoring = app(SavingsMonitoringService::class);
+            $monitors = [
+                'overdue' => 'Overdue active challenges',
+                'fully_funded' => 'Fully funded — completion review',
+                'exceptions' => 'Savings schedule exceptions',
+            ];
+            if ($actor->can('savings-maturity.view')) {
+                $monitors['maturity_review'] = 'Past end — maturity review';
+                if ($actor->can('savings-payouts.view')) {
+                    $monitors['matured_no_payout'] = 'Completed, past maturity — no blocking payout';
+                }
+            }
+            foreach ($monitors as $monitor => $label) {
+                $data['queues'][] = [
+                    'label' => $label,
+                    'count' => $monitoring->applyMonitor(SavingsChallenge::query(), $monitor, $today->toDateString())->count(),
+                    'route' => 'admin.savings-challenges.index',
+                    'parameters' => ['monitor' => $monitor],
+                ];
+            }
         }
 
         /*
@@ -141,15 +176,14 @@ class OperationalDashboardService
 
         if ($actor->can('finance.customer-balances.view')) {
 
-            $data['liability'] = $this->customerLiability();
+            $data['liability_breakdown'] = $this->liabilityBreakdown();
+            // Keep the established key for consumers; this is the savings subledger only.
+            $data['liability'] = $data['liability_breakdown']['savings'];
         }
 
         if ($actor->can('finance.ledger.view')) {
 
-            $data['contributions'] = $this->contributionMetrics(
-                $start,
-                $end
-            );
+            $data['contributions'] = $this->contributionMetrics($start, $end, $group);
         }
 
         /*
@@ -173,29 +207,66 @@ class OperationalDashboardService
             ];
         }
 
+        if ($actor->can('savings-payouts.view')) {
+            $data['payouts'] = $this->payoutMetrics($start, $end);
+            foreach (['requested', 'reviewed', 'authorized', 'approved', 'processing', 'exception'] as $status) {
+                $data['queues'][] = [
+                    'label' => 'Payouts: '.SavingsPayoutStatus::from($status)->label(),
+                    'count' => $data['payouts']['statuses'][$status]['count'],
+                    'route' => 'admin.savings-payouts.index',
+                    'parameters' => ['status' => $status],
+                ];
+            }
+        }
+
+        if ($actor->can('finance.reconciliation.view')) {
+            $data['finance_exceptions'] = [];
+            foreach (['open', 'investigating', 'pending_approval'] as $status) {
+                $count = FinancialReconciliationException::query()->where('status', $status)->count();
+                $data['finance_exceptions'][$status] = $count;
+                $data['queues'][] = [
+                    'label' => 'Financial exceptions: '.str_replace('_', ' ', $status),
+                    'count' => $count,
+                    'route' => 'admin.finance.exceptions.index',
+                    'parameters' => ['status' => $status],
+                ];
+            }
+        }
+
         return $data;
+    }
+
+    private function customerQuery(): Builder
+    {
+        return User::role('customer')->whereDoesntHave(
+            'roles', fn ($query) => $query->where('name', 'admin')
+        );
     }
 
     private function customerMetrics(
         CarbonImmutable $start,
-        CarbonImmutable $end
+        CarbonImmutable $end,
+        string $group
     ): array {
 
-        $customers = User::role('customer');
+        $customers = $this->customerQuery();
 
         $profiles = CustomerProfile::query()
             ->whereHas(
                 'user',
-                fn ($query) => $query->role('customer')
+                fn ($query) => $query->role('customer')->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'admin'))
             );
 
+        $registrations = (clone $customers)->where('created_at', '>=', $start)->where('created_at', '<', $end);
+        $daily = (clone $registrations)->selectRaw('DATE(created_at) AS report_day, COUNT(*) AS total')->groupBy('report_day')->toBase()->get();
+
+        $chart = $this->series($daily, $start, $end, $group, 0);
+
         return [
+            'chart' => $chart,
             'total_customers' => (clone $customers)->count(),
 
-            'new_customers' => (clone $customers)
-                ->where('created_at', '>=', $start)
-                ->where('created_at', '<', $end)
-                ->count(),
+            'new_customers' => array_sum(array_map(fn ($item) => (int) $item['amount'], $chart)),
 
             'pending_accounts' => (clone $customers)
                 ->where('account_status', 'pending')
@@ -260,7 +331,7 @@ class OperationalDashboardService
             'active_savers' => (clone $active)
                 ->whereHas(
                     'user',
-                    fn ($query) => $query->role('customer')
+                    fn ($query) => $query->role('customer')->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'admin'))
                 )
                 ->distinct()
                 ->count('user_id'),
@@ -329,107 +400,117 @@ class OperationalDashboardService
         ];
     }
 
-    private function customerLiability(): string
+    /**
+     * Current posted balances, not available cash. One SQL statement gives
+     * a consistent read of the two amounts even while a payout is posting.
+     */
+    private function liabilityBreakdown(): array
     {
-        $balance = CustomerLedgerEntry::query()
-            ->selectRaw("
-                COALESCE(SUM(
-                    CASE
-                        WHEN side = 'credit' THEN amount
-                        WHEN side = 'debit' THEN -amount
-                        ELSE 0
-                    END
-                ), 0) AS balance
-            ")
+        $signed = "COALESCE(SUM(CASE WHEN side = 'credit' THEN amount WHEN side = 'debit' THEN -amount ELSE 0 END), 0)";
+        $account = DB::table('ledger_accounts')->where('code', '2003');
+        $valid = (clone $account)->where('currency', 'GHS')->where('type', 'liability');
+        $row = DB::query()
+            ->selectSub(DB::table('customer_ledger_entries')->selectRaw($signed), 'savings')
+            ->selectSub((clone $account)->selectRaw('COUNT(*)'), 'account_count')
+            ->selectSub((clone $valid)->selectRaw('COUNT(*)'), 'valid_count')
+            ->selectSub(DB::table('ledger_entries')->whereIn('ledger_account_id', $valid->select('id'))->selectRaw($signed), 'payable')
             ->first();
 
-        return bcadd(
-            (string) $balance->balance,
-            '0',
-            2
-        );
+        $savings = bcadd((string) $row->savings, '0', 2);
+        $payable = ((int) $row->account_count === 1 && (int) $row->valid_count === 1)
+            ? bcadd((string) $row->payable, '0', 2) : null;
+
+        return [
+            'savings' => $savings,
+            'withdrawals_payable' => $payable,
+            'combined' => $payable === null ? null : bcadd($savings, $payable, 2),
+        ];
     }
 
-    private function contributionMetrics(
-        CarbonImmutable $start,
-        CarbonImmutable $end
-    ): array {
-
+    private function contributionMetrics(CarbonImmutable $start, CarbonImmutable $end, string $group): array
+    {
         $entries = CustomerLedgerEntry::query()
             ->where('entry_type', 'contribution')
             ->where('side', 'credit')
             ->where('posted_at', '>=', $start)
             ->where('posted_at', '<', $end);
+        $daily = (clone $entries)->selectRaw('DATE(posted_at) AS report_day, SUM(amount) AS total')
+            ->groupBy('report_day')->toBase()->get();
 
-        $total = bcadd(
-            (string) (clone $entries)->sum('amount'),
-            '0',
-            2
-        );
+        $chart = $this->series($daily, $start, $end, $group, 2);
+        return [
+            'gross_amount' => array_reduce($chart, fn ($sum, $item) => bcadd($sum, $item['amount'], 2), '0.00'),
+            'posting_count' => (clone $entries)->count(),
+            'contributing_customers' => (clone $entries)->distinct()->count('user_id'),
+            'chart' => $chart,
+        ];
+    }
 
-        $days = (int) $start->diffInDays($end);
-
-        // Daily reporting for short periods,
-        // monthly reporting for longer periods.
-
-        $format = $days <= 31 ? 'Y-m-d' : 'Y-m';
-
-        $sqlFormat = $days <= 31
-            ? '%Y-%m-%d'
-            : '%Y-%m';
-
-        $aggregates = (clone $entries)
-            ->selectRaw(
-                'DATE_FORMAT(posted_at, ?) AS bucket,
-                 SUM(amount) AS total',
-                [$sqlFormat]
-            )
-            ->groupBy('bucket')
-            ->orderBy('bucket')
-            ->get()
-            ->keyBy('bucket');
-
-        $cursor = $days <= 31
-            ? $start
-            : $start->startOfMonth();
-
-        $chart = [];
-
-        while ($cursor->lessThan($end)) {
-
-            $key = $cursor->format($format);
-
-            $chart[] = [
-                'key' => $key,
-
-                'label' => $days <= 31
-                    ? $cursor->format('d M')
-                    : $cursor->format('M Y'),
-
-                'amount' => bcadd(
-                    (string) (
-                        $aggregates->get($key)?->total ?? '0'
-                    ),
-                    '0',
-                    2
-                ),
-            ];
-
-            $cursor = $days <= 31
-                ? $cursor->addDay()
-                : $cursor->addMonth();
+    /**
+     * Aggregate daily SQL results into calendar buckets using decimal arithmetic.
+     * Weekly buckets start Monday; first/last buckets are clipped by the query.
+     * DB connection/reporting timestamps must be UTC (Accra is UTC).
+     */
+    private function series(iterable $daily, CarbonImmutable $start, CarbonImmutable $end, string $group, int $scale): array
+    {
+        $bucket = static fn (CarbonImmutable $day) => match ($group) {
+            'week' => $day->startOfWeek(\Carbon\CarbonInterface::MONDAY),
+            'month' => $day->startOfMonth(),
+            default => $day->startOfDay(),
+        };
+        $totals = [];
+        foreach ($daily as $row) {
+            $key = $bucket(CarbonImmutable::parse($row->report_day, 'UTC'))->toDateString();
+            $totals[$key] = bcadd($totals[$key] ?? '0', (string) $row->total, $scale);
         }
+        $result = [];
+        for ($cursor = $bucket($start); $cursor->lt($end); $cursor = match ($group) {
+            'week' => $cursor->addWeek(),
+            'month' => $cursor->addMonth(),
+            default => $cursor->addDay(),
+        }) {
+            $key = $cursor->toDateString();
+            $result[] = [
+                'key' => $key,
+                'label' => $group === 'month' ? $cursor->format('M Y')
+                    : ($group === 'week' ? 'Wk '.$cursor->format('d M Y') : $cursor->format('d M')),
+                'amount' => $totals[$key] ?? bcadd('0', '0', $scale),
+            ];
+        }
+        return $result;
+    }
+
+    private function payoutMetrics(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $requests = DB::table('savings_payout_requests')->where('currency', 'GHS');
+        $grouped = (clone $requests)->selectRaw('status, COUNT(*) AS total, SUM(net_amount) AS amount')
+            ->groupBy('status')->get()->keyBy('status');
+        $statuses = [];
+        foreach (SavingsPayoutStatus::cases() as $status) {
+            $row = $grouped->get($status->value);
+            $statuses[$status->value] = [
+                'label' => $status->label(),
+                'count' => (int) ($row->total ?? 0),
+                'amount' => bcadd((string) ($row->amount ?? '0'), '0', 2),
+            ];
+        }
+        $new = (clone $requests)->where('requested_at', '>=', $start)->where('requested_at', '<', $end);
+        $settled = DB::table('savings_payout_postings')
+            ->where('currency', 'GHS')->where('posting_type', 'settlement')
+            ->where('posted_at', '>=', $start)->where('posted_at', '<', $end);
+
+        $outstanding = (clone $requests)->whereIn('status', [
+            'requested', 'under_review', 'reviewed', 'authorized', 'approved', 'processing', 'exception',
+        ]);
 
         return [
-            'gross_amount' => $total,
-
-            'posting_count' => (clone $entries)->count(),
-
-            'contributing_customers' => (clone $entries)
-                ->distinct()
-                ->count('user_id'),
-
-            'chart' => $chart,
+            'statuses' => $statuses,
+            'outstanding_count' => (clone $outstanding)->count(),
+            'outstanding_amount' => bcadd((string) (clone $outstanding)->sum('net_amount'), '0', 2),
+            'requested_count' => (clone $new)->count(),
+            'requested_amount' => bcadd((string) (clone $new)->sum('net_amount'), '0', 2),
+            'settled_count' => (clone $settled)->count(),
+            'settled_amount' => bcadd((string) (clone $settled)->sum('amount'), '0', 2),
         ];
     }
 

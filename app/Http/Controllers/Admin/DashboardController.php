@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\Admin\OperationalDashboardService;
+use App\Services\Admin\ManagementReportCsv;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,6 +31,9 @@ class DashboardController extends Controller
                     'custom',
                 ]),
             ],
+
+            'group' => ['nullable', Rule::in(['auto', 'day', 'week', 'month'])],
+            'export' => ['nullable', Rule::in(['csv'])],
 
             'from' => [
                 'nullable',
@@ -84,11 +88,19 @@ class DashboardController extends Controller
             ]);
         }
 
+        $group = $validated['group'] ?? 'auto';
+
         $dashboard = $service->overview(
             $request->user(),
             $from,
-            $to
+            $to,
+            $group
         );
+
+        $generatedAt = now('Africa/Accra');
+        if (($validated['export'] ?? null) === 'csv') {
+            return app(ManagementReportCsv::class)->download($dashboard, $from, $to, $generatedAt);
+        }
 
         return response()
             ->view('admin.dashboard', [
@@ -96,7 +108,8 @@ class DashboardController extends Controller
                 'period' => $period,
                 'from' => $from,
                 'to' => $to,
-                'generatedAt' => now('Africa/Accra'),
+                'generatedAt' => $generatedAt,
+                'group' => $group,
             ])
             ->header('Cache-Control', 'private, no-store');
     }
