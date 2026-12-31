@@ -52,7 +52,7 @@
                 [
                     'title' => 'Customer Financial Balances',
                     'description' =>
-                        'Access the financial balance management module.',
+                        'Open the general financial balance management module.',
                     'permission' =>
                         'finance.customer-balances.view',
                     'route' => 'admin.finance.customers',
@@ -64,13 +64,29 @@
                     'permission' =>
                         'customer-payout-accounts.view',
                     'route' => 'admin.payout-accounts.index',
+                    'params' => ['customer_id' => $customer->id],
                 ],
                 [
                     'title' => 'Customer Support',
                     'description' =>
                         'Manage customer enquiries and complaints.',
                     'permission' => 'support.tickets.view',
-                    'route' => 'admin.support.index',
+                    'route' => 'admin.customers.show',
+                    'params' => ['customer' => $customer, 'tab' => 'support'],
+                ],
+                [
+                    'title' => 'Beneficiary Nominations',
+                    'description' => 'Review current and historical beneficiary records.',
+                    'permission' => 'customer-beneficiaries.view',
+                    'route' => 'admin.customers.beneficiaries.index',
+                    'params' => ['customer' => $customer],
+                ],
+                [
+                    'title' => 'Payout Requests',
+                    'description' => 'Review this customer’s payout history and transfer status.',
+                    'permission' => 'savings-payouts.view',
+                    'route' => 'admin.customers.show',
+                    'params' => ['customer' => $customer, 'tab' => 'payouts'],
                 ],
             ];
         @endphp
@@ -84,7 +100,7 @@
                 )
             )
 
-                <a href="{{ route($service['route']) }}"
+                <a href="{{ route($service['route'], $service['params'] ?? []) }}"
                    class="rounded-2xl border p-5 hover:bg-slate-50">
 
                     <h4 class="font-bold">

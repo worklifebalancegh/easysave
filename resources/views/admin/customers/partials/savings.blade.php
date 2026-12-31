@@ -41,6 +41,18 @@
 
     </div>
 
+    <form method="GET" action="{{ route('admin.customers.show', $customer) }}" class="mt-5 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="tab" value="savings">
+        <div><label for="challenge_status" class="mb-1 block text-xs font-semibold">Filter challenge status</label>
+            <select id="challenge_status" name="challenge_status" class="rounded-lg border-slate-300 text-sm">
+                <option value="">All challenges</option>
+                @foreach(\App\Enums\SavingsChallengeStatus::cases() as $status)
+                    <option value="{{ $status->value }}" @selected(($filters['challenge_status'] ?? '') === $status->value)>{{ str($status->value)->replace('_', ' ')->title() }}</option>
+                @endforeach
+            </select>
+        </div>
+        <button class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Apply</button>
+    </form>
     <div class="mt-6 space-y-4">
 
         @forelse($challenges as $challenge)
@@ -48,7 +60,11 @@
             @php
                 $target = (string) $challenge->target_amount;
 
-                $funded = (string) $challenge->total_contributed;
+                $recorded = (string) $challenge->total_contributed;
+                $funded = $verifiedByChallenge !== null
+                    ? ($verifiedByChallenge[$challenge->id] ?? '0.00')
+                    : $recorded;
+                $mismatch = $verifiedByChallenge !== null && bccomp($funded, $recorded, 2) !== 0;
 
                 $progress = bccomp($target, '0', 2) > 0
                     ? bcmul(
@@ -106,7 +122,7 @@
 
                     @foreach([
                         'Savings Target' => $target,
-                        'Recorded Contributions' => $funded,
+                        ($verifiedByChallenge !== null ? 'Verified Contributions' : 'Recorded Contributions') => $funded,
                         'Remaining Target' => $remaining,
                     ] as $label => $amount)
 
@@ -130,7 +146,7 @@
 
                     <div class="flex justify-between text-xs">
                         <span>Funding Progress</span>
-                        <strong>{{ $progress }}%</strong>
+                        <strong>{{ min(100, max(0, (float) $progress)) }}%</strong>
                     </div>
 
                     <div class="mt-2 h-2 overflow-hidden
@@ -189,6 +205,9 @@
 
                 </div>
 
+                @if($mismatch)
+                    <p class="mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Recorded contributions differ from approved allocations; review the challenge before taking financial action.</p>
+                @endif
                 <a href="{{ route(
                     'admin.savings-challenges.show',
                     $challenge

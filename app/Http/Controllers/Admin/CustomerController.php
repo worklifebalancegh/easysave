@@ -15,11 +15,21 @@ use Illuminate\Validation\ValidationException;
 use App\Services\CustomerReviewService;
 use App\Services\Admin\CustomerOverviewService;
 use Illuminate\Http\Response;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use App\Http\Middleware\EnsureAdminCustomerManagementAccess;
+use App\Enums\SavingsChallengeStatus;
+use App\Enums\SavingsPayoutStatus;
+use App\Enums\SupportTicketStatus;
 use App\Services\Admin\CustomerRestrictionService;
 
-class CustomerController extends Controller
+class CustomerController extends Controller implements HasMiddleware
 {
-    //
+    public static function middleware(): array
+    {
+        // Apply account readiness without replacing admin.php or relying on a missing reset route.
+        return [EnsureAdminCustomerManagementAccess::class];
+    }
+
     public function index(Request $request)
     {
         $filters = $request->validate([
@@ -36,6 +46,7 @@ class CustomerController extends Controller
             ])],
 
             'search' => ['nullable', 'string', 'max:150'],
+            'email_status' => ['nullable', Rule::in(['verified', 'unverified'])],
 
             'registered_from' => [
                 'nullable',
@@ -45,7 +56,7 @@ class CustomerController extends Controller
             'registered_to' => [
                 'nullable',
                 'date_format:Y-m-d',
-                'after_or_equal:registered_from',
+                Rule::when($request->filled('registered_from'), ['after_or_equal:registered_from']),
             ],
 
             'sort' => ['nullable', Rule::in([
@@ -97,17 +108,30 @@ class CustomerController extends Controller
         );
 
         $query->when(
+            $filters['email_status'] ?? null,
+            fn ($q, $status) => $status === 'verified'
+                ? $q->whereNotNull('email_verified_at')
+                : $q->whereNull('email_verified_at')
+        );
+
+        $canSearchChallenges = $request->user()->can('savings-challenges.view');
+        $query->when(
             $filters['search'] ?? null,
-            function ($q, $search) {
+            function ($q, $search) use ($canSearchChallenges) {
 
                 $search = trim($search);
 
-                $q->where(function ($nested) use ($search) {
+                $q->where(function ($nested) use ($search, $canSearchChallenges) {
 
                     $nested
                         ->where('name', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%")
                         ->orWhere('phone', 'like', "%{$search}%");
+
+                    if ($canSearchChallenges) {
+                        $nested->orWhereHas('savingsChallenges', fn ($challenge) =>
+                            $challenge->where('challenge_code', $search));
+                    }
 
                     if (
                         ctype_digit($search)
@@ -166,6 +190,8 @@ class CustomerController extends Controller
                 ->where('account_status', 'suspended')
                 ->count(),
 
+            'disabled' => (clone $base)->where('is_active', false)->count(),
+
             'verified' => (clone $base)
                 ->whereHas(
                     'customerProfile',
@@ -200,14 +226,19 @@ class CustomerController extends Controller
                 'savings',
                 'payments',
                 'services',
-                'history',
+                'history', 'payouts', 'support', 'audit',
             ])],
+            'challenge_status' => ['nullable', Rule::enum(SavingsChallengeStatus::class)],
+            'payment_status' => ['nullable', Rule::in(['pending', 'approved', 'rejected'])],
+            'payout_status' => ['nullable', Rule::enum(SavingsPayoutStatus::class)],
+            'ticket_status' => ['nullable', Rule::enum(SupportTicketStatus::class)],
         ]);
 
         $data = $overview->get(
             $request->user(),
             $customer,
-            $validated['tab'] ?? 'overview'
+            $validated['tab'] ?? 'overview',
+            $validated
         );
 
         return response()
@@ -302,6 +333,7 @@ class CustomerController extends Controller
         User $customer,
         CustomerReviewService $reviews
     ): RedirectResponse {
+        $this->ensureCustomer($customer);
         $reviews->reviewAccount(
             $customer,
             auth()->user(),
@@ -321,6 +353,8 @@ class CustomerController extends Controller
         User $customer,
         CustomerReviewService $reviews
     ): RedirectResponse {
+        $this->ensureCustomer($customer);
+
         $data = $request->validate([
             'reason' => [
                 'required',
@@ -349,6 +383,8 @@ class CustomerController extends Controller
         User $customer,
         CustomerReviewService $reviews
     ): RedirectResponse {
+        $this->ensureCustomer($customer);
+
         $data = $request->validate([
             'submission_id' => ['required', 'uuid'],
             'status' => [

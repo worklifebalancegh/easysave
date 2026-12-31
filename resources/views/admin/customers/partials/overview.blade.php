@@ -36,6 +36,20 @@
 
         @endif
 
+        @if($payoutSummary !== null)
+            @include('admin.dashboard.partials.metric-card', [
+                'label' => 'Payout requests',
+                'value' => $payoutSummary['total'],
+                'description' => $payoutSummary['reserved_or_processing'] . ' approved or processing',
+            ])
+        @endif
+        @if($supportSummary !== null)
+            @include('admin.dashboard.partials.metric-card', [
+                'label' => 'Open support tickets',
+                'value' => $supportSummary['open'],
+                'description' => $supportSummary['total'] . ' total tickets',
+            ])
+        @endif
     </div>
 
     <div class="grid gap-6 lg:grid-cols-2">

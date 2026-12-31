@@ -7,8 +7,8 @@
             'route' => 'admin.customers.suspend',
             'label' => 'Suspend Account',
             'description' =>
-                'Restrict new financial participation. '
-                . 'Existing customer balances remain unchanged.',
+                'Restrict new financial participation under the existing account eligibility rules. '
+                . 'Login access and recorded balances are not changed; previously submitted transactions retain their existing workflow.',
         ],
 
         'suspended' => [
@@ -64,7 +64,7 @@
                           maxlength="1000"
                           rows="4"
                           class="w-full rounded-xl border-slate-300"
-                          placeholder="Document the reason for this decision."></textarea>
+                          placeholder="Document the reason for this decision.">{{ old('reason') }}</textarea>
 
             </div>
 

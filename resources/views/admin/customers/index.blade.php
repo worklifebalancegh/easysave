@@ -15,7 +15,7 @@
         </p>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
 
         @foreach([
             'Total Customers' => 'total',
@@ -23,6 +23,7 @@
             'Pending Approval' => 'pending',
             'KYC Verified' => 'verified',
             'Suspended Accounts' => 'suspended',
+            'Disabled Login' => 'disabled',
         ] as $label => $key)
 
             <div class="rounded-2xl border bg-white p-5">
@@ -45,13 +46,13 @@
         <div class="grid gap-4 md:grid-cols-3">
 
             <div>
-                <label class="mb-1 block text-xs font-semibold">
+                <label for="customer-search" class="mb-1 block text-xs font-semibold">
                     Search Customer
                 </label>
-                <input type="search"
+                <input id="customer-search" type="search" maxlength="150"
                        name="search"
                        value="{{ request('search') }}"
-                       placeholder="Name, email, phone or ID"
+                       placeholder="{{ auth()->user()->can('savings-challenges.view') ? 'Name, email, phone, ID or challenge code' : 'Name, email, phone or ID' }}"
                        class="w-full rounded-xl border-slate-300">
             </div>
 
@@ -73,6 +74,10 @@
                 'access' => [
                     'label' => 'Login Access',
                     'options' => ['enabled', 'disabled'],
+                ],
+                'email_status' => [
+                    'label' => 'Email Verification',
+                    'options' => ['verified', 'unverified'],
                 ],
             ] as $field => $filter)
 
@@ -170,6 +175,13 @@
 
     <section class="overflow-hidden rounded-2xl border bg-white">
 
+        <div class="flex flex-wrap items-center gap-3 border-b p-4">
+            <span class="text-xs font-semibold text-slate-500">Quick filters</span>
+            <a href="{{ route('admin.customers.index', ['status' => 'pending']) }}" class="rounded-lg border px-3 py-2 text-xs font-semibold">Pending approval</a>
+            <a href="{{ route('admin.customers.index', ['kyc' => 'pending']) }}" class="rounded-lg border px-3 py-2 text-xs font-semibold">KYC pending</a>
+            <a href="{{ route('admin.customers.index', ['status' => 'suspended']) }}" class="rounded-lg border px-3 py-2 text-xs font-semibold">Suspended</a>
+            <a href="{{ route('admin.customers.index', ['access' => 'disabled']) }}" class="rounded-lg border px-3 py-2 text-xs font-semibold">Disabled login</a>
+        </div>
         <div class="border-b p-5 text-sm text-slate-500">
             {{ number_format($customers->total()) }}
             matching customers
@@ -211,10 +223,16 @@
                                 <p class="text-xs text-slate-500">
                                     {{ $customer->email }}
                                 </p>
+                                <p class="mt-1 text-xs text-slate-500">{{ $customer->phone ?? 'No phone' }} · {{ $customer->email_verified_at ? 'Email verified' : 'Email unverified' }}</p>
                             </td>
 
-                            <td class="p-4 capitalize">
-                                {{ $customer->account_status }}
+                            <td class="p-4">
+                                <span class="rounded-full px-3 py-1 text-xs font-semibold capitalize {{ match($customer->account_status) {
+                                    'approved' => 'bg-emerald-50 text-emerald-700',
+                                    'pending' => 'bg-amber-50 text-amber-700',
+                                    'rejected', 'suspended' => 'bg-red-50 text-red-700',
+                                    default => 'bg-slate-100 text-slate-600',
+                                } }}">{{ $customer->account_status }}</span>
                             </td>
 
                             <td class="p-4 capitalize">

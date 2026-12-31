@@ -145,7 +145,7 @@
                 </h3>
 
                 <p class="mt-2 text-xs text-emerald-200">
-                    Current balance according to the customer subledger.
+                    Recorded customer liability excluding reserved payouts; not a withdrawable balance.
                 </p>
 
             </div>
@@ -156,7 +156,7 @@
 
     {{-- Permission-aware navigation --}}
 
-    <nav class="flex flex-wrap gap-2
+    <nav aria-label="Customer profile sections" class="flex flex-wrap gap-2
                 rounded-2xl border bg-white p-3">
 
         @foreach($tabs as $key => $label)
@@ -165,6 +165,7 @@
                 'customer' => $customer,
                 'tab' => $key,
             ]) }}"
+               @if($tab === $key) aria-current="page" @endif
                class="rounded-xl px-4 py-3 text-sm font-semibold
                    {{ $tab === $key
                         ? 'bg-emerald-700 text-white'
@@ -192,6 +193,18 @@
 
         @case('payments')
             @include('admin.customers.partials.payments')
+            @break
+
+        @case('payouts')
+            @include('admin.customers.partials.payouts')
+            @break
+
+        @case('support')
+            @include('admin.customers.partials.support')
+            @break
+
+        @case('audit')
+            @include('admin.customers.partials.audit')
             @break
 
         @case('services')

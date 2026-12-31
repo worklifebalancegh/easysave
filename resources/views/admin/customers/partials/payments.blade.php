@@ -25,9 +25,21 @@
             <h3 class="font-bold">Payment History</h3>
 
             <p class="mt-1 text-xs text-slate-500">
-                All GHS payment submissions belonging to this customer.
+                GHS payment submissions linked to this customer and their challenge.
             </p>
 
+            <form method="GET" action="{{ route('admin.customers.show', $customer) }}" class="mt-4 flex flex-wrap items-end gap-3">
+                <input type="hidden" name="tab" value="payments">
+                <div><label for="payment_status" class="mb-1 block text-xs font-semibold">Payment status</label>
+                    <select id="payment_status" name="payment_status" class="rounded-lg border-slate-300 text-sm">
+                        <option value="">All payments</option>
+                        @foreach(['approved', 'pending', 'rejected'] as $status)
+                            <option value="{{ $status }}" @selected(($filters['payment_status'] ?? '') === $status)>{{ ucfirst($status) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <button class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Apply</button>
+            </form>
         </div>
 
         <div class="overflow-x-auto">
