@@ -1,127 +1,41 @@
-
-@php
-
-    $maturity = $challenge->maturity;
-
-    $confirmed = $maturity?->isConfirmed() ?? false;
-
-    $reached = $confirmed
-        && $maturity->maturity_date->toDateString()
-            < today('Africa/Accra')->toDateString();
-
-    $fullyFunded = $challenge->status->value === 'completed'
-        && bccomp(
-            (string) $challenge->target_amount,
-            '0.00',
-            2
-        ) > 0
-        && bccomp(
-            (string) $challenge->total_contributed,
-            (string) $challenge->target_amount,
-            2
-        ) === 0;
-
-@endphp
-
-<section class="rounded-2xl border bg-white p-6">
-
-    <h3 class="font-bold">
-        Savings Maturity
-    </h3>
-
-    <div class="mt-5 grid gap-4 sm:grid-cols-2">
-
+<section id="payouts" class="scroll-mt-4 rounded-2xl border bg-white p-5 sm:p-6">
+    <h2 class="text-lg font-bold">Maturity &amp; payouts</h2>
+    <dl class="mt-5 grid gap-4 sm:grid-cols-2">
         <div>
-
-            <p class="text-xs text-slate-500">
-                Final Scheduled Contribution
-            </p>
-
-            <p class="mt-1 font-semibold">
-
-                {{ $challenge->end_date
-                    ?->format('d M Y') ?? '—' }}
-
-            </p>
-
+            <dt class="text-xs text-slate-500">Final scheduled contribution</dt>
+            <dd class="mt-1 font-semibold">{{ $challenge->end_date?->format('d M Y') ?? 'Not set' }}</dd>
         </div>
-
         <div>
-
-            <p class="text-xs text-slate-500">
-                Contractual Maturity Date
-            </p>
-
-            <p class="mt-1 font-semibold">
-
-                {{ $confirmed
-                    ? $maturity->maturity_date->format('d M Y')
-                    : 'Awaiting confirmation' }}
-
-            </p>
-
+            <dt class="text-xs text-slate-500">Confirmed contractual maturity date</dt>
+            <dd class="mt-1 font-semibold">
+                {{ $state['maturity_confirmed'] ? $challenge->maturity->maturity_date->format('d M Y') : 'Awaiting confirmation' }}
+            </dd>
         </div>
+    </dl>
 
-    </div>
-
-    <div class="mt-5 rounded-xl bg-slate-50 p-4">
-
-        @if(!$confirmed)
-
-            <h4 class="font-semibold">
-                Maturity Date Under Review
-            </h4>
-
-            <p class="mt-2 text-sm text-slate-500">
-
-                Your contractual maturity date will be
-                confirmed using your accepted savings agreement.
-
-            </p>
-
-        @elseif(!$fullyFunded)
-
-            <h4 class="font-semibold">
-                Savings Contributions In Progress
-            </h4>
-
-            <p class="mt-2 text-sm text-slate-500">
-
-                Continue contributing towards your
-                savings target.
-
-            </p>
-
-        @elseif(!$reached)
-
-            <h4 class="font-semibold text-emerald-700">
-                Savings Target Reached
-            </h4>
-
-            <p class="mt-2 text-sm text-slate-500">
-
-                Your recorded savings target has been reached.
-                Your savings remain subject to the agreed
-                maturity terms.
-
-            </p>
-
+    <div class="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+        @if($blockingPayout)
+            <p class="font-semibold">A payout is already recorded for this challenge.</p>
+            <a href="{{ route('customer.payouts.show', $blockingPayout) }}" class="mt-2 inline-block font-semibold text-emerald-700">Track payout {{ $blockingPayout->reference }}</a>
+        @elseif($hasBlockingPayout)
+            <p class="font-semibold">Payout review is required.</p>
+            <p class="mt-1">Contact customer support before requesting another payout.</p>
+        @elseif(in_array($challenge->status->value, ['pending', 'rejected', 'cancelled', 'suspended'], true))
+            <p>This challenge is not currently in a payout assessment state.</p>
+        @elseif(!$state['maturity_confirmed'])
+            <p>The contractual maturity date is awaiting confirmation against the accepted agreement.</p>
+        @elseif(!$state['target_reached'])
+            <p>The savings target has not yet been reached. See funding progress and the recorded schedule above.</p>
+        @elseif($challenge->status->value !== 'completed')
+            <p>The savings target has been reached. Completion must be recorded before payout assessment.</p>
+        @elseif(!$state['maturity_reached'])
+            <p>Payout assessment can begin only after the confirmed maturity day has ended.</p>
+        @elseif(!$state['can_assess'])
+            <p>Additional account, schedule, payment or availability checks remain. View payout information or contact support.</p>
         @else
-
-            <h4 class="font-semibold text-emerald-700">
-                Maturity Reached
-            </h4>
-
-            <p class="mt-2 text-sm text-slate-500">
-
-                Your savings are ready for payout eligibility
-                assessment. Additional financial and identity
-                checks are required before disbursement.
-
-            </p>
-
+            <p>The recorded completion and maturity conditions are met. Continue to the existing payout assessment for full financial and identity checks.</p>
+            <a href="{{ route('customer.payouts.create', $challenge) }}" class="mt-4 inline-block rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white">Assess payout</a>
         @endif
-
     </div>
-
+    <a href="{{ route('customer.payouts.index') }}" class="mt-4 inline-block text-sm font-semibold text-emerald-700">View all my payouts</a>
 </section>
