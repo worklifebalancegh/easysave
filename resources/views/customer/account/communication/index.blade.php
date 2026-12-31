@@ -52,9 +52,7 @@
         <p class="mt-2 text-sm leading-6
                   text-emerald-100">
 
-            Choose how you receive savings reminders,
-            progress updates, educational content
-            and promotional communications.
+            Choose your optional communication preferences. Automated savings reminders and progress updates in this phase are delivered to your in-app inbox only.
 
         </p>
 
@@ -79,6 +77,13 @@
         </p>
 
     </section>
+
+    <p class="rounded-xl border bg-white p-4 text-sm text-slate-600">
+        Marketing and education preferences are saved for future use. Only optional in-app savings reminders and progress updates are automated here.
+        @unless(config('customer_notifications.enabled'))
+            Automated savings delivery is currently disabled.
+        @endunless
+    </p>
 
     @if(!$settings['saved'])
 
@@ -204,15 +209,13 @@
 
                                 @if(in_array(
                                     $channel,
-                                    ['sms', 'whatsapp']
+                                    ['mail', 'sms', 'whatsapp']
                                 ))
 
                                     <p class="mt-1 text-xs
                                               text-slate-500">
 
-                                        Delivery coming soon.
-                                        Additional verification
-                                        may be required.
+                                        Preference saved for future delivery. Automated delivery through this channel is not included in this phase.
 
                                     </p>
 
@@ -314,9 +317,9 @@
                                    border-slate-300">
 
                         @foreach([
-                            'due' => 'On contribution due dates',
-                            'weekly' => 'Weekly summary',
-                            'monthly' => 'Monthly summary',
+                            'due' => 'Daily when due or overdue',
+                            'weekly' => 'Weekly summary (Monday)',
+                            'monthly' => 'Monthly summary (first day)',
                         ] as $value => $label)
 
                             <option value="{{ $value }}"
@@ -380,9 +383,7 @@
 
             <p class="mt-4 text-xs text-slate-500">
 
-                Reminder times are preferences and
-                will apply when automated reminders
-                become available.
+                In-app reminders are generated on the selected day at or after your preferred time (GMT), once per day when outstanding instalments qualify. A scheduler must be enabled. Challenges with pending payment verification are excluded.
 
             </p>
 

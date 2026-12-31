@@ -16,8 +16,9 @@ Schedule::command(
     ->timezone('Africa/Accra')
     ->withoutOverlapping();
 
-Schedule::command('savings:complete-matured')
-    ->hourly()
+// In-app savings notifications only. No financial writes or external messaging.
+Schedule::command('customer:notifications-dispatch')
+    ->everyFifteenMinutes()
     ->timezone('Africa/Accra')
-    ->when(fn () => config('savings.automatic_completion_enabled', false))
-    ->withoutOverlapping(120);
+    ->withoutOverlapping()
+    ->when(fn () => (bool) config('customer_notifications.enabled'));
