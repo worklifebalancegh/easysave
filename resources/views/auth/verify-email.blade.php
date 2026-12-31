@@ -19,7 +19,7 @@
 
             <h2 class="text-3xl font-900 text-slate-900 uppercase tracking-tighter mb-3">Verification Required</h2>
             <p class="text-[11px] font-900 text-slate-400 uppercase tracking-widest mb-8 leading-relaxed">
-                We sent a 6-digit code to your email. <br> The code expires in 10 minutes.
+                @if(\App\Support\StaffAccess::isManaged(auth()->user())) Request a verification code using the button below. @else We sent a 6-digit code to your email. @endif <br> The code expires in 10 minutes.
             </p>
 
             <form method="POST" action="{{ route('verification.verify-code') }}" class="space-y-6">

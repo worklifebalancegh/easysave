@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
 use Laravel\Fortify\Fortify;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Auth\Events\Login;
 use App\Listeners\UpdateLastLoginDetails;
@@ -69,7 +70,16 @@ class AppServiceProvider extends ServiceProvider
            return view('auth.two-factor-challenge');
         });
 
-        // Permissions are explicitly assigned through Spatie.
+        // Implicitly grant "Super Admin" role all permissions
+        Gate::before(function ($user, $string) {
+            if ($user->hasRole('admin')) {
+                return \App\Support\StaffAccess::isOwner($user);
+            }
+            if (\App\Support\StaffAccess::isManaged($user) && !\App\Support\StaffAccess::isOperator($user)) {
+                return false;
+            }
+            return null;
+        });
 
         //Last Logged in user event
         Event::listen(

@@ -50,14 +50,33 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 Route::get('/dashboard', function () {
     $user = auth()->user();
-    if (!$user->hasRole('customer')) {
-        return redirect(\App\Http\Responses\OperationalLanding::path($user));
+
+    if (\App\Support\StaffAccess::isStaff($user)) {
+        return redirect()->route('staff.home');
     }
-    if (!$user->customerProfile()->exists()) {
-        return redirect()->route('onboarding.profile');
+
+    if ($user->hasRole('admin')) {
+        return redirect()->route('admin.dashboard');
     }
-    return app()->call([app(\App\Http\Controllers\Customer\DashboardController::class), 'index']);
-})->middleware(['auth', 'verified', 'is_active', 'force_password_change'])->name('dashboard');
+
+    // if (
+    // auth()->user()->hasAnyRole([
+    //     'support_officer',
+    //     'support_manager',
+    //     ])
+    //     && auth()->user()->can('support.tickets.view')
+    // ) {
+    //     return redirect()->route('admin.support.index');
+    // }
+
+    return app()->call([
+        app(\App\Http\Controllers\Customer\DashboardController::class),
+        'index',
+    ]);
+})->middleware([
+    'auth',
+    'customer.profile.completed',
+])->name('dashboard');
 
 
 

@@ -40,6 +40,9 @@
             </div>
 
             <div class="flex items-center gap-4">
+                @if(\App\Support\StaffAccess::isStaff(auth()->user()))
+                    <a href="{{ route('staff.home') }}" class="text-sm font-medium">Staff Workspace</a>
+                @endif
 
                 <a href="{{ route(
                     'admin.savings-payouts.index'

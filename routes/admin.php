@@ -101,7 +101,7 @@ Route::middleware([
 
 
 
-Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_change', 'role:admin'])
+Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_change', \App\Http\Middleware\EnsureAdministrativeAreaAccess::class])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -393,12 +393,12 @@ Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_chang
 
         Route::patch('/savings-challenges/{challenge}/activate', [
             SavingsChallengeController::class, 'activate'
-        ])->middleware('permission:savings-challenges.activate')
+        ])->middleware(['permission:savings-challenges.activate', 'password.confirm', 'throttle:10,1'])
           ->name('savings-challenges.activate');
 
         Route::patch('/savings-challenges/{challenge}/reject', [
             SavingsChallengeController::class, 'reject'
-        ])->middleware('permission:savings-challenges.reject')
+        ])->middleware(['permission:savings-challenges.reject', 'password.confirm', 'throttle:10,1'])
           ->name('savings-challenges.reject');
 
         Route::get('/payments', [
@@ -413,12 +413,12 @@ Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_chang
 
         Route::patch('/payments/{payment}/approve', [
             PaymentController::class, 'approve'
-        ])->middleware('permission:payments.approve')
+        ])->middleware(['permission:payments.approve', 'password.confirm', 'throttle:10,1'])
           ->name('payments.approve');
 
         Route::patch('/payments/{payment}/reject', [
             PaymentController::class, 'reject'
-        ])->middleware('permission:payments.reject')
+        ])->middleware(['permission:payments.reject', 'password.confirm', 'throttle:10,1'])
           ->name('payments.reject');
 
 

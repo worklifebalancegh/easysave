@@ -29,7 +29,7 @@ class EnsureCustomerProfileIsComplete
              return $next($request);
          }
 
-         if ($user->hasRole('admin')) {
+         if ($user->hasRole('admin') || \App\Support\StaffAccess::isStaff($user)) {
               return $next($request);
           }
 

@@ -66,7 +66,7 @@ class FortifyServiceProvider extends ServiceProvider
                         ->first();
 
             // 3. Verify user exists and password matches
-            if ($user && Hash::check($request->password, $user->password)) {
+            if ($user && $user->is_active && Hash::check($request->password, $user->password)) {
                 return $user;
             }
 

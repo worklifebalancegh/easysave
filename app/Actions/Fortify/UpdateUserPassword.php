@@ -72,6 +72,10 @@ class UpdateUserPassword implements UpdatesUserPasswords
                 ->lockForUpdate()
                 ->findOrFail($user->id);
 
+            if (\App\Support\StaffAccess::isManaged($lockedUser) && !hash_equals((string) $lockedUser->staff_access_version, (string) request()->session()->get('staff_access_version', ''))) {
+                abort(403, 'Staff access changed. Sign in again.');
+            }
+
             if (
                 !Hash::check(
                     $input['current_password'],
@@ -91,6 +95,7 @@ class UpdateUserPassword implements UpdatesUserPasswords
                 ),
 
                 'remember_token' => Str::random(60),
+                'staff_access_version' => \App\Support\StaffAccess::isManaged($lockedUser) ? (string) Str::uuid() : null,
 
             ])->save();
 
@@ -126,6 +131,10 @@ class UpdateUserPassword implements UpdatesUserPasswords
             'password_hash_web',
             $user->getAuthPassword()
         );
+
+        if (\App\Support\StaffAccess::isManaged($user)) {
+            request()->session()->put('staff_access_version', (string) $user->staff_access_version);
+        }
 
         Auth::guard('web')->setUser($user);
 

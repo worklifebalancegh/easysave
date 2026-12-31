@@ -21,6 +21,10 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
     public function update(User $user, array $input): void
     {
 
+        if (\App\Support\StaffAccess::isManaged($user)) {
+            throw ValidationException::withMessages(['email' => 'Staff contact identity is managed by the administrator.'])->errorBag('updateProfileInformation');
+        }
+
         if ($user->hasRole('customer')) {
 
             throw \Illuminate\Validation\ValidationException::withMessages([

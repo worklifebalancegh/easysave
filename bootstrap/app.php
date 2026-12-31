@@ -15,11 +15,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function () {
           require base_path('routes/admin.php');
+          require base_path('routes/staff.php');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         //
         // $middleware->trustProxies(at: '*'); // [1]
+
+        $middleware->web(append: [\App\Http\Middleware\EnsureStaffSession::class]);
 
         $middleware->alias([
           'is_active' => UserIsActive::class,

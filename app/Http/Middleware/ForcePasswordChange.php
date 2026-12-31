@@ -8,19 +8,17 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ForcePasswordChange
 {
-    /**
-     * Handle an incoming request.
-     *
-     * @param  Closure(Request): (Response)  $next
-     */
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->user()?->must_change_password && !$request->routeIs('logout')) {
+            // Existing Fortify reset route is guest-only. Do not direct a logged-in
+            // user to the nonexistent password.reset.form route.
+            auth()->guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
 
-       if (auth()->check() && auth()->user()->must_change_password) {
-             if (!$request->is('password/reset*') && !$request->routeIs('logout')) {
-                 return redirect()->route('password.reset.form') // Create this route/view
-                     ->with('warning', 'You must change your temporary password.');
-             }
+            return redirect()->route('password.request')
+                ->with('status', 'Set a new password using your registered email address.');
         }
 
         return $next($request);

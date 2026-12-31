@@ -20,7 +20,7 @@ class CustomerOverviewService
 
     public function get(User $actor, User $customer, string $tab = 'overview', array $filters = []): array
     {
-        abort_unless($actor->hasRole('admin') && $actor->can('customers.view')
+        abort_unless(($actor->hasRole('admin') || \App\Support\StaffAccess::isOperator($actor)) && $actor->can('customers.view')
             && $actor->is_active && $actor->hasVerifiedEmail() && !$actor->must_change_password, 403);
         abort_unless($customer->hasRole('customer') && !$customer->hasRole('admin'), 404);
 
