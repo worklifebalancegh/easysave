@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true">
+    <testsuites>
+        <testsuite name="PayoutFixtures">
+            <file>tests/Feature/PayoutReservationIntegrationTest.php</file>
+            <file>tests/Feature/PayoutDisbursementIntegrationTest.php</file>
+            <file>tests/Feature/PayoutSettlementIntegrationTest.php</file>
+            <file>tests/Feature/PayoutReversalIntegrationTest.php</file>
+            <file>tests/Feature/PayoutExternalReconciliationTest.php</file>
+            <file>tests/Feature/PayoutIntegrityLockTest.php</file>
+            <file>tests/Feature/PayoutCloseoutCommandTest.php</file>
+        </testsuite>
+    </testsuites>
+    <source><include><directory>app</directory></include></source>
+    <php>
+        <env name="APP_ENV" value="testing" force="true"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="DB_URL" value="" force="true"/>
+    </php>
+</phpunit>

@@ -121,7 +121,7 @@ class ExternalCashReconciliationService
         },1);
     }
 
-    private function validMatch(ExternalStatementTransaction $tx,ExternalTransactionMatch $m): bool
+    public function validMatch(ExternalStatementTransaction $tx,ExternalTransactionMatch $m): bool
     {
         if (!$m->verified_at || (int)$m->matched_by===(int)$m->verified_by || bccomp($m->matched_amount,$tx->amount,2)!==0
             || DB::table('external_match_corrections')->where('external_transaction_match_id',$m->id)->whereIn('status',['pending','approved'])->exists()) return false;
@@ -135,7 +135,7 @@ class ExternalCashReconciliationService
             || !in_array((int)$m->verified_by,[(int)$candidate->user_id,(int)$candidate->prepared_by,(int)$candidate->recorded_by,(int)$candidate->verified_by],true));
     }
 
-    private function ledgerBalance(int $ledgerAccountId,CarbonInterface $exclusiveCutoff): string
+    public function ledgerBalance(int $ledgerAccountId,CarbonInterface $exclusiveCutoff): string
     {
         $value=DB::table('ledger_entries as e')->join('ledger_transactions as j','j.id','=','e.ledger_transaction_id')
             ->where('e.ledger_account_id',$ledgerAccountId)->where('j.posted_at','<',$exclusiveCutoff)
