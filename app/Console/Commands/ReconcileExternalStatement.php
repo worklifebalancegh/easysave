@@ -59,6 +59,10 @@ class ReconcileExternalStatement extends Command
                  ['Metric', 'Result'],
                  [
                      ['Status', $run->status],
+                     ['Source close readiness', ($run->summary['source_close_ready'] ?? false) ? 'READY FOR REVIEW' : 'BLOCKED'],
+                     ['Matched test payout debits', $run->summary['matched_test_payout_debits'] ?? 0],
+                     ['Outstanding instructions', $run->summary['outstanding_source_instructions'] ?? 0],
+                     ['Unassigned reservations (all accounts)', $run->summary['unassigned_reservations_all_sources'] ?? 0],
                      [
                          'Provider closing balance',
                          $run->provider_closing_balance
@@ -86,7 +90,7 @@ class ReconcileExternalStatement extends Command
                  ]
              );
 
-             return $run->status === 'reconciled'
+             return $run->status === 'reconciled' && ($run->summary['source_close_ready'] ?? false)
                  ? self::SUCCESS
                  : self::FAILURE;
 

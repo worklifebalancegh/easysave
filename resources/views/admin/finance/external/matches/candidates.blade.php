@@ -28,6 +28,10 @@
         </p>
     </div>
 
+    @if($transaction->direction->value === 'debit')
+        <p class="rounded-lg border bg-amber-50 p-3 text-sm">Test payout reconciliation only. A matching debit requires the exact source, amount, reference and an already sealed settlement. Uncertain transfers remain blocked.</p>
+    @endif
+
     @forelse($candidates as $candidate)
 
         <form method="POST"
@@ -46,7 +50,7 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <p class="text-sm text-gray-500">
-                        Payment Reference
+                        Payment / Payout Reference
                     </p>
 
                     <p class="font-semibold">
@@ -102,7 +106,7 @@
             </h2>
 
             <p class="mt-2 text-sm text-gray-500">
-                Investigate the provider reference, wallet evidence
+                Investigate the provider reference, payment or payout evidence
                 and corresponding financial journal.
             </p>
         </div>

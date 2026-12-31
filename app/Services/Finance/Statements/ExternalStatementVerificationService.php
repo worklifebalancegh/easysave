@@ -8,6 +8,7 @@ use App\Models\ExternalStatement;
 use App\Models\ExternalStatementReview;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use App\Models\ExternalStatementEvidence;
 
@@ -50,7 +51,9 @@ class ExternalStatementVerificationService
             $original = ExternalStatementEvidence::query()
                 ->where('external_statement_id', $statement->id)
                 ->where('evidence_type', 'original_provider_statement')
-                ->sole();
+                ->limit(2)->get();
+            abort_unless($original->count()===1,422,'Exactly one original statement evidence file is required.');
+            $original=$original->first();
 
             $disk = Storage::disk('financial_evidence');
 

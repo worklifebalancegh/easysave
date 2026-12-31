@@ -671,6 +671,12 @@ Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_chang
               )->middleware('permission:finance.statements.import')
                   ->name('statements.evidence.original');
 
+              Route::get(
+                  '/statements/{statement}/original-evidence',
+                  [ExternalStatementController::class, 'downloadOriginal']
+              )->middleware('permission:finance.statements.download|finance.statements.verify')
+                  ->name('statements.evidence.download-original');
+
               // Transaction matching
 
               Route::get(

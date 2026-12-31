@@ -26,7 +26,8 @@ class ExternalMatchProposalService
         string $notes
     ): ExternalMatchProposal {
         abort_unless(
-            $officer->can('finance.external-matches.create'),
+            $officer->can('finance.external-matches.create') && $officer->is_active && $officer->hasVerifiedEmail()
+            && !$officer->must_change_password && !$officer->hasRole('customer'),
             403
         );
 
@@ -42,6 +43,7 @@ class ExternalMatchProposalService
             $officer,
             $notes
         ) {
+            app(FinancialOperationLock::class)->acquire(FinancialOperationLock::PAYOUT_INTEGRITY);
             $transaction = ExternalStatementTransaction::query()
                 ->lockForUpdate()
                 ->findOrFail($transaction->id);
@@ -51,7 +53,7 @@ class ExternalMatchProposalService
                 ->findOrFail($ledgerEntry->id);
 
             $candidate = $this->candidates
-                ->findContributionCandidates($transaction)
+                ->findCandidates($transaction, (int) $ledgerEntry->id)
                 ->first(
                     fn ($candidate) =>
                         (int) $candidate->ledger_entry_id
@@ -63,6 +65,8 @@ class ExternalMatchProposalService
                 422,
                 'Selected ledger entry is not an eligible candidate.'
             );
+
+            app(ExternalStatementEvidenceIntegrityService::class)->assertValid($transaction->statement);
 
             $existingProposal = ExternalMatchProposal::query()
                 ->where('status', 'pending')
@@ -115,10 +119,13 @@ class ExternalMatchProposalService
                     'external_account_id' =>
                         $transaction->external_financial_account_id,
 
+                    'match_kind' => $transaction->direction->value === 'debit' ? 'test_payout' : 'contribution',
+                    'disbursement_id' => $candidate->disbursement_id ?? null,
+                    'payout_id' => $candidate->payout_id ?? null,
                     'wallet_transaction_id' =>
-                        $candidate->wallet_transaction_id,
+                        $candidate->wallet_transaction_id ?? null,
 
-                    'payment_id' => $candidate->payment_id,
+                    'payment_id' => $candidate->payment_id ?? null,
 
                     'journal_id' => $candidate->journal_id,
 
@@ -156,6 +163,7 @@ class ExternalMatchProposalService
             $verifier,
             $notes
         ) {
+            app(FinancialOperationLock::class)->acquire(FinancialOperationLock::PAYOUT_INTEGRITY);
             $proposal = ExternalMatchProposal::query()
                 ->lockForUpdate()
                 ->findOrFail($proposal->id);
@@ -183,7 +191,7 @@ class ExternalMatchProposalService
             );
 
             $candidate = $this->candidates
-                ->findContributionCandidates($transaction)
+                ->findCandidates($transaction, (int) $ledgerEntry->id)
                 ->first(
                     fn ($candidate) =>
                         (int) $candidate->ledger_entry_id
@@ -199,17 +207,7 @@ class ExternalMatchProposalService
             $proposer = User::query()
                 ->findOrFail($proposal->proposed_by);
 
-            // $match = $this->matching->matchContribution(
-            //     transaction: $transaction,
-            //     ledgerEntry: $ledgerEntry,
-            //     matcher: $proposer,
-            //     verifier: $verifier,
-            //     evidence: $proposal->proposal_notes
-            //         . "\n\nIndependent review:\n"
-            //         . trim($notes)
-            // );
-
-            $match = $this->matching->matchContribution(
+            $match = $this->matching->match(
                 transaction: $transaction,
                 ledgerEntry: $ledgerEntry,
                 matcher: $proposer,

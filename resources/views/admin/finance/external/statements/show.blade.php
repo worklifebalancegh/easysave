@@ -154,9 +154,19 @@
 
 
 
+    @if($originalEvidence)
+        @if(auth()->user()->can('finance.statements.download') || auth()->user()->can('finance.statements.verify'))
+            <section class="rounded-xl border bg-white p-5">
+                <h2 class="font-semibold">Original Provider Evidence</h2>
+                <p class="mt-2 break-all text-xs text-slate-500">SHA-256: {{ $originalEvidence->sha256_hash }}</p>
+                <a class="mt-3 inline-block font-medium text-emerald-700" href="{{ route('admin.finance.external.statements.evidence.download-original',$statement) }}">Download Original Evidence</a>
+            </section>
+        @endif
+    @endif
+
     @can('finance.statements.import')
 
-        @if($statement->status->value === 'pending_verification')
+        @if($statement->status->value === 'pending_verification' && !$originalEvidence && (int)$statement->imported_by === (int)auth()->id())
 
             <form method="POST"
                   enctype="multipart/form-data"
@@ -232,7 +242,7 @@
                             </td>
 
                             <td class="p-4">
-                                {{ $transaction->match ? 'Matched' : 'Unmatched' }}
+                                {{ $transaction->match ? 'Match recorded' : 'Unmatched' }}
                             </td>
 
                             <td class="p-4">
@@ -240,7 +250,6 @@
                                     @if(
                                         !$transaction->match
                                         && $statement->status->value === 'verified'
-                                        && $transaction->direction->value === 'credit'
                                     )
                                         <a href="{{ route(
                                             'admin.finance.external.matches.candidates',

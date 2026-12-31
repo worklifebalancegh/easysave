@@ -108,6 +108,22 @@
     </div>
 
 
+    @if(array_key_exists('source_close_ready', $run->summary ?? []))
+        <section class="rounded-xl border bg-white p-5 space-y-3">
+            <h2 class="font-semibold">Payout Reconciliation &amp; Source Close Readiness</h2>
+            <p class="font-bold {{ $run->summary['source_close_ready'] ? 'text-emerald-700' : 'text-red-700' }}">
+                {{ $run->summary['source_close_ready'] ? 'Account snapshot ready for review' : 'Account close blocked' }}
+            </p>
+            <dl class="grid gap-3 sm:grid-cols-2 text-sm">
+                <div><dt>Statement debits</dt><dd class="font-semibold">{{ $run->summary['statement_debits'] }}</dd></div>
+                <div><dt>Matched test payouts</dt><dd class="font-semibold">{{ $run->summary['matched_test_payout_debits'] }} · GHS {{ $run->summary['matched_test_payout_amount'] }}</dd></div>
+                <div><dt>Outstanding source instructions at cutoff</dt><dd class="font-semibold">{{ $run->summary['outstanding_source_instructions'] }}</dd></div>
+                <div><dt>Reservations without source at cutoff (all accounts)</dt><dd class="font-semibold">{{ $run->summary['unassigned_reservations_all_sources'] }}</dd></div>
+            </dl>
+            <p class="text-sm text-slate-600">This immutable report is a point-in-time account check, not a global financial close or actual provider payout certification. Re-run after corrections. Uncertain payouts remain blocked.</p>
+        </section>
+    @endif
+
 <div class="overflow-hidden rounded-xl border bg-white">
 
     <h2 class="border-b p-5 font-semibold">
@@ -141,6 +157,12 @@
                     #{{ $finding->subject_id }}
                 </p>
 
+                @if(isset($finding->evidence['payout_id']))
+                    <p class="text-sm">Payout #{{ $finding->evidence['payout_id'] }} · {{ $finding->evidence['current_status'] ?? $finding->evidence['instruction_status'] ?? '' }}</p>
+                @endif
+                @if(isset($finding->evidence['event_key']))
+                    <p class="text-xs break-all">Journal: {{ $finding->evidence['event_key'] }}</p>
+                @endif
                 @if($finding->expected_amount !== null)
 
                     <div class="grid gap-3 text-sm sm:grid-cols-2">

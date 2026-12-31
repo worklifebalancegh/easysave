@@ -49,7 +49,7 @@ class ExternalMatchProposalController extends Controller
         $transaction->load(['statement', 'account']);
 
         $candidates = $service
-            ->findContributionCandidates($transaction);
+            ->findCandidates($transaction);
 
         return view(
             'admin.finance.external.matches.candidates',

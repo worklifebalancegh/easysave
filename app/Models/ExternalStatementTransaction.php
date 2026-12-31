@@ -38,7 +38,8 @@ class ExternalStatementTransaction extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(
-            ExternalFinancialAccount::class
+            ExternalFinancialAccount::class,
+            'external_financial_account_id'
         );
     }
 
@@ -49,7 +50,7 @@ class ExternalStatementTransaction extends Model
 
     public function match(): HasOne
     {
-        return $this->hasOne(ExternalTransactionMatch::class);
+        return $this->hasOne(ExternalTransactionMatch::class, 'external_statement_transaction_id');
     }
 
     public function matchProposals(): HasMany

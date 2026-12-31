@@ -5,6 +5,10 @@ namespace App\Http\Controllers\Admin\Finance;
 use App\Http\Controllers\Controller;
 use App\Models\ExternalFinancialAccount;
 use App\Models\ExternalStatement;
+use App\Models\ExternalStatementEvidence;
+use App\Enums\ExternalStatementStatus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use App\Services\Finance\Statements\ExternalStatementImportService;
 use App\Services\Finance\Statements\ExternalStatementVerificationService;
 use Carbon\CarbonImmutable;
@@ -170,7 +174,7 @@ class ExternalStatementController extends Controller
 
         return view(
             'admin.finance.external.statements.show',
-            compact('statement', 'transactions')
+            ['statement'=>$statement, 'transactions'=>$transactions, 'originalEvidence'=>ExternalStatementEvidence::query()->where('external_statement_id',$statement->id)->where('evidence_type','original_provider_statement')->first()]
         );
     }
 
@@ -235,6 +239,57 @@ class ExternalStatementController extends Controller
         );
     }
 
+
+    public function attachOriginal(Request $request, ExternalStatement $statement, FinancialAuditService $audit)
+    {
+        abort_unless($request->user()->can('finance.statements.import'),403);
+        $data=$request->validate(['original_statement'=>['required','file','mimes:pdf,csv,txt','max:20480']]);
+        $file=$data['original_statement'];
+        $hash=hash_file('sha256',$file->getRealPath());
+        abort_unless(is_string($hash),422,'Cannot hash evidence file.');
+        $path=null;
+        $disk=Storage::disk('financial_evidence');
+        try {
+            DB::transaction(function() use($request,$statement,$audit,$file,$hash,$disk,&$path) {
+                $statement=ExternalStatement::query()->lockForUpdate()->findOrFail($statement->id);
+                abort_unless($statement->status===ExternalStatementStatus::PendingVerification
+                    && (int)$statement->imported_by===(int)$request->user()->id,403,'Only the importer can attach pending statement evidence.');
+                abort_if(ExternalStatementEvidence::query()->where('external_statement_id',$statement->id)
+                    ->where('evidence_type','original_provider_statement')->exists(),422,'Original evidence is immutable and already attached.');
+                $path=$disk->putFileAs('original-statements/'.$statement->id,$file,Str::uuid().'.'.($file->guessExtension()?:'bin'));
+                abort_unless(is_string($path) && hash_equals($hash,(string)hash_file('sha256',$disk->path($path))),422,'Stored evidence hash mismatch.');
+                $evidence=new ExternalStatementEvidence();
+                $evidence->forceFill(['external_statement_id'=>$statement->id,'evidence_type'=>'original_provider_statement',
+                    'storage_disk'=>'financial_evidence','storage_path'=>$path,'sha256_hash'=>$hash,
+                    'mime_type'=>$file->getMimeType(),'file_size'=>$file->getSize(),'uploaded_by'=>$request->user()->id,
+                    'created_at'=>now()])->save();
+                $audit->record($request->user(),'external_statement.original_attached','external_statement',(int)$statement->id,
+                    ['evidence_id'=>$evidence->id,'sha256'=>$hash]);
+            },1);
+        } catch (\Throwable $e) {
+            if (is_string($path) && !ExternalStatementEvidence::query()->where('storage_path',$path)->exists()) $disk->delete($path);
+            throw $e;
+        }
+        return back()->with('success','Original statement evidence attached.');
+    }
+
+    public function downloadOriginal(Request $request, ExternalStatement $statement, FinancialAuditService $audit)
+    {
+        abort_unless($request->user()->can('finance.statements.download') || $request->user()->can('finance.statements.verify'),403);
+        $evidence=ExternalStatementEvidence::query()->where('external_statement_id',$statement->id)
+            ->where('evidence_type','original_provider_statement')->limit(2)->get();
+        abort_unless($evidence->count()===1,404);
+        $evidence=$evidence->first();
+        abort_unless($evidence->storage_disk==='financial_evidence',404);
+        $disk=Storage::disk('financial_evidence');
+        abort_unless($disk->exists($evidence->storage_path),404);
+        $hash=hash_file('sha256',$disk->path($evidence->storage_path));
+        abort_unless(is_string($hash) && hash_equals($evidence->sha256_hash,$hash),409,'Original statement evidence hash mismatch.');
+        $audit->record($request->user(),'external_statement.original_download','external_statement',(int)$statement->id,['evidence_id'=>$evidence->id]);
+        $extension=match($evidence->mime_type){'application/pdf'=>'pdf','text/csv'=>'csv',default=>'txt'};
+        return $disk->download($evidence->storage_path,'original-statement-'.$statement->id.'.'.$extension,
+            ['Content-Type'=>'application/octet-stream','X-Content-Type-Options'=>'nosniff','Cache-Control'=>'private, no-store']);
+    }
 
     public function download(
         ExternalStatement $statement,

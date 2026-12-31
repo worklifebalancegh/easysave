@@ -34,7 +34,7 @@ class ExternalReconciliationRun extends Model
 
     public function statement(): BelongsTo
     {
-        return $this->belongsTo(ExternalStatement::class);
+        return $this->belongsTo(ExternalStatement::class, 'external_statement_id');
     }
 
     public function findings(): HasMany
