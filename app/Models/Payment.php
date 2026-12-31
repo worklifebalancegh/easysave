@@ -27,6 +27,11 @@ class Payment extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function recordedByStaff(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by_staff_id');
+    }
+
     public function challenge(): BelongsTo
     {
         return $this->belongsTo(SavingsChallenge::class, 'savings_challenge_id');

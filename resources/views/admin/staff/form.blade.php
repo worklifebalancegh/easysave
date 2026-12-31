@@ -8,6 +8,7 @@
     $roleLabels = [
         'customer_service_officer' => 'Customer service officer',
         'savings_officer' => 'Savings officer',
+        'payment_recording_officer' => 'Payment recording officer',
         'payment_review_officer' => 'Payment review officer',
         'operations_viewer' => 'Operations viewer',
         'support_officer' => 'Support officer',

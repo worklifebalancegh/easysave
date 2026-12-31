@@ -62,6 +62,13 @@ class ManualPaymentVerificationService
                 'Payment has already been reviewed.'
             );
 
+            abort_if(
+                $payment->recorded_by_staff_id !== null
+                    && (int) $payment->recorded_by_staff_id === (int) $admin->id,
+                403,
+                'The officer who recorded this payment cannot approve it.'
+            );
+
             abort_unless(
                 $payment->method === 'manual_momo',
                 422,

@@ -6,6 +6,7 @@ return [
     'roles' => [
         'customer_service_officer' => ['customers.view','customers.approve','customers.reject','kyc.view','kyc.review','kyc.documents.view','customers.history.view'],
         'savings_officer' => ['savings-challenges.view','savings-challenges.activate','savings-challenges.reject'],
+        'payment_recording_officer' => ['payments.view','payments.record'],
         'payment_review_officer' => ['payments.view','payments.approve','payments.reject'],
         'operations_viewer' => ['admin.dashboard.view','customers.view','savings-challenges.view','payments.view'],
         'support_officer' => ['support.tickets.view','support.tickets.reply','support.tickets.resolve','support.attachments.download'],
@@ -41,6 +42,9 @@ return [
         'admin.savings-challenges.show' => ['savings-challenges.view'],
         'admin.savings-challenges.activate' => ['savings-challenges.view','savings-challenges.activate'],
         'admin.savings-challenges.reject' => ['savings-challenges.view','savings-challenges.reject'],
+        'admin.payments.record.index' => ['payments.view','payments.record'],
+        'admin.payments.record.create' => ['payments.view','payments.record'],
+        'admin.payments.record.store' => ['payments.view','payments.record'],
         'admin.payments.index' => ['payments.view'],
         'admin.payments.show' => ['payments.view'],
         'admin.payments.approve' => ['payments.view','payments.approve'],

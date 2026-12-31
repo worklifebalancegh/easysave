@@ -197,6 +197,9 @@
                             {{ $payment->payment_code }}
 
                         </p>
+                        @if($payment->recorded_by_staff_id)
+                            <p class="mt-1 text-xs font-medium text-slate-500">Recorded on your behalf by EasySaveGH staff</p>
+                        @endif
 
                         <h3 class="mt-1 font-bold">
 

@@ -19,3 +19,14 @@ Route::middleware(['web','auth','verified','is_active','force_password_change',E
             Route::post('/{staff}/invite',[StaffController::class,'invite'])->name('invite');
         });
     });
+
+// Record a contribution for a customer; payment posting uses existing approval routes.
+Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_change',
+    \App\Http\Middleware\EnsureAdministrativeAreaAccess::class,
+    'permission:payments.view', 'permission:payments.record'])
+    ->prefix('admin/payment-recording')->name('admin.payments.record.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\PaymentRecordingController::class, 'index'])->name('index');
+        Route::get('/{challenge}', [\App\Http\Controllers\Admin\PaymentRecordingController::class, 'create'])->middleware('password.confirm')->name('create');
+        Route::post('/{challenge}', [\App\Http\Controllers\Admin\PaymentRecordingController::class, 'store'])
+            ->middleware(['password.confirm', 'throttle:10,1'])->name('store');
+    });

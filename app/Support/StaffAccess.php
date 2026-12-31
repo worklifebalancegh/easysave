@@ -57,6 +57,7 @@ class StaffAccess
             ['Customers','admin.customers.index','customers.view'],
             ['Savings Operations','admin.savings-operations.index','savings-challenges.view'],
             ['Payments','admin.payments.index','payments.view'],
+            ['Record customer payment','admin.payments.record.index','payments.record'],
             ['Finance Dashboard','admin.finance.index','finance.dashboard.view'],
             ['Ledger','admin.finance.ledger','finance.ledger.view'],
             ['Customer balances','admin.finance.customers','finance.customer-balances.view'],
@@ -65,7 +66,8 @@ class StaffAccess
         $links = [];
         if (self::isOperator($user)) {
             foreach ($items as [$label,$route,$permission]) {
-                if ($user->can($permission)) $links[] = compact('label','route');
+                if ($user->can($permission) && \Illuminate\Support\Facades\Route::has($route)
+                    && ($route !== 'admin.payments.record.index' || $user->can('payments.view'))) $links[] = compact('label','route');
             }
         }
         foreach ([

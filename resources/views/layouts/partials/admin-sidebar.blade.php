@@ -34,6 +34,7 @@
                 $navItem('Savings challenges', 'admin.savings-challenges.index', 'savings-challenges.view', ['admin.savings-challenges.*', 'admin.savings-maturity.*']),
                 $navItem('Savings operations', 'admin.savings-operations.index', 'savings-challenges.view'),
                 $navItem('Customer payments', 'admin.payments.index', 'payments.view'),
+                $navItem('Record customer payment', 'admin.payments.record.index', 'payments.record'),
                 $navItem('Receiving accounts', 'admin.payment-destinations.index', 'payment-destinations.view'),
                 $navItem('Wallet statements', 'admin.wallet-statements.index', 'wallet-statements.view'),
                 $navItem('Wallet transactions', 'admin.wallet-transactions.index', 'wallet-transactions.view'),
@@ -71,6 +72,7 @@
         && (!$item['permission'] || $adminUser->can($item['permission']));
     $active = function ($item) use ($staffWorkspace) {
         if (!request()->routeIs(...$item['patterns'])) return false;
+        if ($item['route'] === 'admin.payments.index' && request()->routeIs('admin.payments.record.*')) return false;
         foreach ($item['params'] as $key => $value) {
             if (request()->query($key) !== $value) return false;
         }

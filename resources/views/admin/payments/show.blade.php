@@ -15,7 +15,7 @@
                     {{ $payment->payment_code }}
                 </h2>
                 <p class="mt-2 text-sm text-slate-500">
-                    Customer-submitted Mobile Money payment
+                    {{ $payment->recorded_by_staff_id ? 'Staff-recorded Mobile Money payment' : 'Customer-submitted Mobile Money payment' }}
                 </p>
             </div>
 
@@ -30,6 +30,13 @@
                 <p class="font-semibold">{{ $payment->customer->name }}</p>
             </div>
 
+            @if($payment->recorded_by_staff_id)
+                <div>
+                    <p class="text-xs text-slate-500">Recorded on behalf by</p>
+                    <p class="font-semibold">{{ $payment->recordedByStaff?->name ?? 'Officer #'.$payment->recorded_by_staff_id }}</p>
+                    <p class="text-xs text-slate-500">{{ $payment->submitted_at?->timezone('Africa/Accra')->format('d M Y, H:i') }}</p>
+                </div>
+            @endif
             <div>
                 <p class="text-xs text-slate-500">Amount Claimed</p>
                 <p class="text-2xl font-bold">
@@ -58,12 +65,22 @@
             </div>
 
             <div>
+                <p class="text-xs text-slate-500">Reported payment date (Ghana time)</p>
+                <p class="font-semibold">{{ $payment->customer_paid_at?->timezone('Africa/Accra')->format('d M Y, H:i') ?? 'Not provided' }}</p>
+            </div>
+            <div>
                 <p class="text-xs text-slate-500">Savings Challenge</p>
                 <p class="font-semibold">
                     {{ $payment->challenge->name }}
                 </p>
             </div>
         </div>
+        @if(filled($payment->customer_note))
+            <div class="mt-5 border-t pt-4">
+                <p class="text-xs font-medium text-slate-500">Payment note</p>
+                <p class="mt-1 whitespace-pre-line break-words text-sm text-slate-700">{{ $payment->customer_note }}</p>
+            </div>
+        @endif
     </div>
 
     @if($payment->status === 'pending')
@@ -83,6 +100,19 @@
         <div class="grid gap-6 lg:grid-cols-2">
 
             @can('payments.approve')
+                @if($payment->recorded_by_staff_id !== null && (int) $payment->recorded_by_staff_id === (int) auth()->id())
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+                        You recorded this payment. Another authorized officer must approve it.
+                    </div>
+                @elseif(!$payment->reconciliation)
+                    <div class="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700">
+                        <p class="font-semibold">Reconciliation required</p>
+                        <p class="mt-2">Match this claim to an independently verified wallet credit before approval.</p>
+                        @can('payments.reconcile')
+                            <a href="{{ route('admin.payment-reconciliation.index') }}" class="mt-3 inline-block font-semibold text-emerald-700">Open payment reconciliation &rarr;</a>
+                        @endcan
+                    </div>
+                @else
                 <form
                     method="POST"
                     action="{{ route('admin.payments.approve', $payment) }}"
@@ -95,32 +125,9 @@
                         Approve Payment
                     </h3>
 
-                    <div>
-                        <label class="mb-2 block text-sm font-semibold">
-                            Verified Wallet Transaction ID
-                        </label>
-                        <input
-                            name="verification_reference"
-                            required
-                            class="w-full rounded-xl border border-slate-300 p-3"
-                        >
-                    </div>
-
-                    <div>
-                        <label class="mb-2 block text-sm font-semibold">
-                            Verification Source
-                        </label>
-                        <select
-                            name="verification_source"
-                            required
-                            class="w-full rounded-xl border border-slate-300 p-3"
-                        >
-                            <option value="">Select source</option>
-                            <option value="wallet_statement">Official Wallet Statement</option>
-                            <option value="merchant_portal">Merchant Portal</option>
-                            <option value="provider_confirmation">Provider Confirmation</option>
-                        </select>
-                    </div>
+                    <p class="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+                        Wallet transaction: {{ $payment->reconciliation->walletTransaction?->provider_transaction_id ?? 'Unavailable' }}
+                    </p>
 
                     <label class="flex items-start gap-3 text-sm">
                         <input type="checkbox"
@@ -142,6 +149,7 @@
                         Approve & Post Contribution
                     </button>
                 </form>
+                @endif
             @endcan
 
             @can('payments.reject')

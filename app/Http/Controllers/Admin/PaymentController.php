@@ -25,6 +25,7 @@ class PaymentController extends Controller
                 'customer:id,name,email',
                 'challenge:id,name,challenge_code',
                 'destination',
+                'recordedByStaff:id,name',
             ])
             ->when(
                 $data['status'] ?? null,
@@ -46,6 +47,8 @@ class PaymentController extends Controller
             'destination',
             'reviews',
             'allocations',
+            'recordedByStaff:id,name',
+            'reconciliation.walletTransaction',
         ]);
 
         return view('admin.payments.show', compact('payment'));
