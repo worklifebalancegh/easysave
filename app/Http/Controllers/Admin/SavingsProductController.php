@@ -14,6 +14,7 @@ class SavingsProductController extends Controller
     {
         $products = SavingsProduct::query()
             ->withCount('challenges')
+            ->withExists('publishedAgreement')
             ->orderBy('category')
             ->orderBy('name')
             ->paginate(20);

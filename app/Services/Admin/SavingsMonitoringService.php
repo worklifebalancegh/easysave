@@ -7,14 +7,28 @@ use Illuminate\Database\Eloquent\Builder;
 
 class SavingsMonitoringService
 {
-    public function query(array $filters = []): Builder
+    public const MONITORS = [
+        'all' => 'All Challenges',
+        'enrollment' => 'Pending Enrollment',
+        'first_payment' => 'Awaiting First Payment',
+        'overdue' => 'Overdue Contributions',
+        'fully_funded' => 'Fully Funded — Awaiting Completion Review',
+        'ending_7_days' => 'Ending Within 7 Days',
+        'ending_30_days' => 'Ending Within 30 Days',
+        'past_end' => 'Past Scheduled End',
+        'maturity_review' => 'Past End — Maturity Review Needed',
+        'matured_no_payout' => 'Completed — Maturity Passed, No Blocking Payout',
+        'exceptions' => 'Savings Exceptions',
+    ];
+
+    public function query(array $filters = [], bool $withMaturity = false): Builder
     {
         $today = today('Africa/Accra')->toDateString();
 
         $query = SavingsChallenge::query()
             ->with([
                 'user:id,name,email,phone',
-                'product:id,name,code',
+                'product' => fn ($product) => $product->withTrashed()->select('id', 'name', 'code'),
             ])
             ->withCount([
                 'schedules',
@@ -30,6 +44,10 @@ class SavingsMonitoringService
                 'schedules as scheduled_paid',
                 'paid_amount'
             );
+
+        if ($withMaturity) {
+            $query->with('maturity:id,savings_challenge_id,maturity_date,recorded_by,confirmed_by,confirmed_at');
+        }
 
         if (!empty($filters['status'])) {
 
@@ -98,36 +116,7 @@ class SavingsMonitoringService
             });
         }
 
-        match ($filters['monitor'] ?? 'all') {
-
-            'enrollment' => $query->where(
-                'status',
-                'pending'
-            ),
-
-            'first_payment' => $query->where(
-                'status',
-                'pending_payment'
-            ),
-
-            'overdue' => $query->overdue($today),
-
-            'fully_funded' => $query->fullyFunded(),
-
-            'ending_7_days' =>
-                $query->endingWithin(7, $today),
-
-            'ending_30_days' =>
-                $query->endingWithin(30, $today),
-
-            'past_end' =>
-                $query->pastScheduledEnd($today),
-
-            'exceptions' =>
-                $this->applyExceptionFilter($query),
-
-            default => $query,
-        };
+        $this->applyMonitor($query, $filters['monitor'] ?? 'all', $today);
 
         match ($filters['sort'] ?? 'newest') {
 
@@ -145,6 +134,45 @@ class SavingsMonitoringService
         };
 
         return $query;
+    }
+
+    /**
+     * Shared predicates for operation-centre counts and challenge drill-downs.
+     * These are work queues, not completion or payout authorization checks.
+     */
+    public function applyMonitor(Builder $query, string $monitor, string $today): Builder
+    {
+        return match ($monitor) {
+            'enrollment' => $query->where('status', 'pending'),
+            'first_payment' => $query->where('status', 'pending_payment'),
+            'overdue' => $query->overdue($today),
+            'fully_funded' => $query->fullyFunded(),
+            'ending_7_days' => $query->endingWithin(7, $today),
+            'ending_30_days' => $query->endingWithin(30, $today),
+            'past_end' => $query->pastScheduledEnd($today),
+            'maturity_review' => $query
+                ->whereIn('status', ['active', 'completed'])
+                ->where('end_date', '<', $today)
+                ->whereDoesntHave('maturity', fn ($maturity) =>
+                    $this->confirmedMaturityRecord($maturity)),
+            'matured_no_payout' => $query
+                ->where('status', 'completed')
+                ->whereHas('maturity', fn ($maturity) =>
+                    $this->confirmedMaturityRecord($maturity)
+                        ->where('maturity_date', '<', $today))
+                ->whereDoesntHave('blockingPayoutRequest'),
+            'exceptions' => $this->applyExceptionFilter($query),
+            default => $query,
+        };
+    }
+
+    private function confirmedMaturityRecord(Builder $maturity): Builder
+    {
+        return $maturity
+            ->whereNotNull('confirmed_at')
+            ->whereNotNull('confirmed_by')
+            ->whereColumn('recorded_by', '!=', 'confirmed_by')
+            ->whereColumn('maturity_date', '>=', 'savings_challenges.end_date');
     }
 
     public function applyExceptionFilter(

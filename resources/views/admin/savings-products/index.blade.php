@@ -22,12 +22,13 @@
                 <th class="px-5 py-4">Rule</th>
                 <th class="px-5 py-4">Challenges</th>
                 <th class="px-5 py-4">Status</th>
+                <th class="px-5 py-4">Enrollment availability</th>
                 <th class="px-5 py-4">Actions</th>
             </tr>
         </thead>
 
         <tbody class="divide-y divide-slate-100">
-            @foreach($products as $product)
+            @forelse($products as $product)
                 <tr>
                     <td class="px-5 py-4">
                         <p class="font-semibold">{{ $product->name }}</p>
@@ -52,6 +53,16 @@
                     </td>
 
                     <td class="px-5 py-4">
+                        @if($product->status !== 'active')
+                            <span class="text-slate-500">Unavailable — {{ $product->status }}</span>
+                        @elseif(!$product->published_agreement_exists)
+                            <span class="font-semibold text-amber-700">Unavailable — publish an agreement</span>
+                        @else
+                            <span class="font-semibold text-emerald-700">Available</span>
+                        @endif
+                    </td>
+
+                    <td class="px-5 py-4">
                         <div class="flex flex-wrap gap-3">
                             <a
                                 href="{{ route('admin.savings-products.edit', $product) }}"
@@ -60,9 +71,16 @@
                                 Configure
                             </a>
 
-                            <a href="{{ route('admin.savings-agreements.index', $product) }}">
-    Manage Agreements
-</a>
+                            @can('savings-agreements.manage')
+                                <a href="{{ route('admin.savings-agreements.index', $product) }}" class="font-semibold text-emerald-700">
+                                    Manage Agreements
+                                </a>
+                            @endcan
+                            @can('savings-challenges.view')
+                                <a href="{{ route('admin.savings-challenges.index', ['product_id' => $product->id]) }}" class="font-semibold text-emerald-700">
+                                    View Challenges
+                                </a>
+                            @endcan
 
                             @if($product->status === 'draft')
                                 <form method="POST"
@@ -98,7 +116,9 @@
                         </div>
                     </td>
                 </tr>
-            @endforeach
+            @empty
+                <tr><td colspan="7" class="p-8 text-center text-slate-500">No savings products found.</td></tr>
+            @endforelse
         </tbody>
     </table>
 </div>

@@ -49,17 +49,7 @@ class SavingsChallengeController extends Controller
 
             'monitor' => [
                 'nullable',
-                Rule::in([
-                    'all',
-                    'enrollment',
-                    'first_payment',
-                    'overdue',
-                    'fully_funded',
-                    'ending_7_days',
-                    'ending_30_days',
-                    'past_end',
-                    'exceptions',
-                ]),
+                Rule::in(array_keys(SavingsMonitoringService::MONITORS)),
             ],
 
             'sort' => [
@@ -73,8 +63,18 @@ class SavingsChallengeController extends Controller
             ],
         ]);
 
+        // The admin route already requires savings-challenges.view.
+        // Maturity and payout monitoring also require their existing permissions.
+        $monitor = $filters['monitor'] ?? 'all';
+        if (in_array($monitor, ['maturity_review', 'matured_no_payout'], true)) {
+            abort_unless($request->user()->can('savings-maturity.view'), 403);
+        }
+        if ($monitor === 'matured_no_payout') {
+            abort_unless($request->user()->can('savings-payouts.view'), 403);
+        }
+
         $challenges = $monitoring
-            ->query($filters)
+            ->query($filters, $request->user()->can('savings-maturity.view'))
             ->paginate(20)
             ->withQueryString();
 

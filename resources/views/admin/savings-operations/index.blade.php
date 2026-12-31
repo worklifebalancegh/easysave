@@ -33,6 +33,32 @@
 
     </div>
 
+    <div class="flex flex-wrap gap-3">
+        @can('savings-products.manage')
+            <a href="{{ route('admin.savings-products.index') }}" class="rounded-xl border bg-white px-4 py-2 text-sm font-semibold">Manage savings products</a>
+        @endcan
+        @can('savings-payouts.view')
+            <a href="{{ route('admin.savings-payouts.index') }}" class="rounded-xl border bg-white px-4 py-2 text-sm font-semibold">Manage payout requests</a>
+        @endcan
+    </div>
+
+    @if($summary['product_readiness'] !== null)
+        <section class="rounded-2xl border bg-white p-5">
+            <h3 class="font-bold">Product availability</h3>
+            <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                <div>
+                    <p class="text-sm text-slate-500">Available for enrollment</p>
+                    <p class="text-2xl font-bold">{{ $summary['product_readiness']['available'] }}</p>
+                </div>
+                <div>
+                    <p class="text-sm text-slate-500">Active without a published agreement</p>
+                    <p class="text-2xl font-bold text-amber-700">{{ $summary['product_readiness']['active_without_agreement'] }}</p>
+                </div>
+            </div>
+            <p class="mt-3 text-xs text-slate-500">Active products without a published agreement are not available to customers for enrollment.</p>
+        </section>
+    @endif
+
     {{-- Portfolio overview --}}
 
     <section class="rounded-2xl bg-emerald-900 p-6 text-white">
@@ -293,7 +319,7 @@
                 'monitor' => 'overdue',
             ],
             [
-                'label' => 'Fully Funded — Active',
+                'label' => 'Fully Funded — Awaiting Completion Review',
                 'key' => 'fully_funded',
                 'monitor' => 'fully_funded',
             ],
@@ -339,6 +365,32 @@
         @endforeach
 
     </div>
+
+    @if($summary['maturity_review'] !== null)
+        <section class="rounded-2xl border bg-white p-5">
+            <h3 class="font-bold">Maturity and payout follow-up</h3>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                <a href="{{ route('admin.savings-challenges.index', ['monitor' => 'maturity_review', 'sort' => 'ending']) }}"
+                   class="rounded-xl border p-4 hover:border-emerald-500">
+                    <p class="text-sm text-slate-500">Past scheduled end — maturity review needed</p>
+                    <p class="mt-2 text-3xl font-bold">{{ $summary['maturity_review'] }}</p>
+                    <p class="mt-2 text-xs text-emerald-700">Review challenges &rarr;</p>
+                </a>
+                @if($summary['matured_no_payout'] !== null)
+                    <a href="{{ route('admin.savings-challenges.index', ['monitor' => 'matured_no_payout', 'sort' => 'ending']) }}"
+                       class="rounded-xl border p-4 hover:border-emerald-500">
+                        <p class="text-sm text-slate-500">Completed — maturity passed, no blocking payout</p>
+                        <p class="mt-2 text-3xl font-bold">{{ $summary['matured_no_payout'] }}</p>
+                        <p class="mt-2 text-xs text-emerald-700">Review challenges &rarr;</p>
+                    </a>
+                @endif
+            </div>
+            <p class="mt-4 text-xs text-slate-500">
+                These queues use recorded maturity dates and blocking payout slots. They do not verify agreement evidence, balances or payout eligibility.
+                Maturity day itself is excluded; full checks remain in the existing workflows.
+            </p>
+        </section>
+    @endif
 
     {{-- Overdue and maturity monitoring --}}
 

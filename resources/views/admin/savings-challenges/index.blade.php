@@ -138,18 +138,14 @@
                 <select name="monitor"
                         class="w-full rounded-xl border-slate-300">
 
-                    @foreach([
-                        'all' => 'All Challenges',
-                        'enrollment' => 'Pending Enrollment',
-                        'first_payment' => 'Awaiting First Payment',
-                        'overdue' => 'Overdue Contributions',
-                        'fully_funded' => 'Fully Funded — Active',
-                        'ending_7_days' => 'Ending Within 7 Days',
-                        'ending_30_days' => 'Ending Within 30 Days',
-                        'past_end' => 'Past Scheduled End',
-                        'exceptions' => 'Savings Exceptions',
-                    ] as $value => $label)
+                    @foreach(\App\Services\Admin\SavingsMonitoringService::MONITORS as $value => $label)
 
+                        @if(in_array($value, ['maturity_review', 'matured_no_payout'], true) && !auth()->user()->can('savings-maturity.view'))
+                            @continue
+                        @endif
+                        @if($value === 'matured_no_payout' && !auth()->user()->can('savings-payouts.view'))
+                            @continue
+                        @endif
                         <option value="{{ $value }}"
                             @selected(
                                 request('monitor', 'all') === $value
@@ -232,6 +228,12 @@
 
     <section class="overflow-hidden rounded-2xl border bg-white">
 
+        @if(in_array($filters['monitor'] ?? '', ['fully_funded', 'maturity_review', 'matured_no_payout'], true))
+            <p class="border-b bg-amber-50 p-4 text-sm text-amber-900">
+                Monitoring results are not authorization to complete a challenge or make a payout.
+                Open the individual challenge and follow its existing checks.
+            </p>
+        @endif
         <div class="border-b p-5 text-sm text-slate-500">
 
             {{ number_format($challenges->total()) }}
@@ -251,6 +253,9 @@
                         <th class="p-4">Funding Progress</th>
                         <th class="p-4">Status</th>
                         <th class="p-4">Scheduled End</th>
+                        @can('savings-maturity.view')
+                            <th class="p-4">Recorded Maturity</th>
+                        @endcan
                         <th class="p-4">Action</th>
                     </tr>
 
@@ -281,7 +286,7 @@
 
                             <td class="p-4">
 
-                                <p>{{ $challenge->user->name }}</p>
+                                <p>{{ $challenge->user?->name ?? 'Customer unavailable' }}</p>
 
                                 @can('customers.view')
 
@@ -383,6 +388,20 @@
 
                             </td>
 
+                            @can('savings-maturity.view')
+                                <td class="whitespace-nowrap p-4">
+                                    @if($challenge->maturity)
+                                        <p>{{ $challenge->maturity->maturity_date?->format('d M Y') ?? '—' }}</p>
+                                        <p class="text-xs text-slate-500">
+                                            {{ $challenge->maturity->isConfirmed() ? 'Confirmation recorded' : 'Awaiting valid confirmation' }}
+                                        </p>
+                                    @else
+                                        <p class="text-xs text-slate-500">Not recorded</p>
+                                    @endif
+                                    <a href="{{ route('admin.savings-maturity.show', $challenge) }}"
+                                       class="text-xs font-semibold text-emerald-700">Review maturity</a>
+                                </td>
+                            @endcan
                             <td class="p-4">
 
                                 <a href="{{ route(
@@ -403,7 +422,7 @@
 
                         <tr>
 
-                            <td colspan="6"
+                            <td colspan="{{ auth()->user()->can('savings-maturity.view') ? 7 : 6 }}"
                                 class="p-10 text-center text-slate-500">
 
                                 No matching savings challenges.
