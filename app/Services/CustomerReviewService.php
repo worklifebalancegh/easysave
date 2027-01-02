@@ -4,6 +4,9 @@ namespace App\Services;
 
 use App\Models\AccountReview;
 use App\Models\AdminAuditLog;
+use App\Models\AssistedKycSubmission;
+use App\Models\KycDocument;
+use Illuminate\Support\Facades\Storage;
 use App\Models\CustomerProfile;
 use App\Models\KycReview;
 use App\Models\User;
@@ -105,7 +108,7 @@ class CustomerReviewService
         string $decision,
         ?string $reason = null
     ): void {
-        abort_unless($reviewer->can('kyc.review'), 403);
+        abort_unless($reviewer->can('kyc.review') && $reviewer->can('kyc.documents.view'), 403);
 
         if (!in_array($decision, ['verified', 'rejected'], true)) {
             throw ValidationException::withMessages([
@@ -145,6 +148,14 @@ class CustomerReviewService
                 'The KYC submission is no longer pending.'
             );
 
+            $assisted = AssistedKycSubmission::query()->find($submissionId);
+            if ($assisted) {
+                abort_unless((int) $assisted->customer_profile_id === (int) $profile->id, 409,
+                    'Assisted submission attribution does not match the customer.');
+                abort_if((int) $assisted->recorded_by === (int) $reviewer->id, 403,
+                    'The officer who recorded this KYC submission cannot review it.');
+            }
+
             $documentTypes = $profile->kycDocuments()
                 ->where('submission_id', $submissionId)
                 ->pluck('document_type')
@@ -156,6 +167,20 @@ class CustomerReviewService
                 422,
                 'Required KYC documents are missing.'
             );
+
+            if ($assisted && $decision === 'verified') {
+                $documents = $profile->kycDocuments()->where('submission_id', $submissionId)->get();
+                $authorization = $documents->firstWhere('id', $assisted->authorization_document_id);
+                abort_unless($authorization && $authorization->document_type === KycSubmissionService::AUTHORIZATION_TYPE
+                    && $assisted->authorization_recorded_at !== null
+                    && $assisted->authorization_version === KycSubmissionService::AUTHORIZATION_VERSION,
+                    422, 'The customer authorization evidence is missing or invalid.');
+                foreach (['ghana_card_front', 'ghana_card_back', KycSubmissionService::AUTHORIZATION_TYPE] as $type) {
+                    $matching = $documents->where('document_type', $type);
+                    abort_unless($matching->count() === 1, 422, 'Required KYC evidence is incomplete or duplicated.');
+                    $this->assertDocumentIntegrity($matching->first());
+                }
+            }
 
             $oldStatus = $profile->kyc_status;
             $verified = $decision === 'verified';
@@ -196,6 +221,29 @@ class CustomerReviewService
                 )
             );
         }, 3);
+    }
+
+    private function assertDocumentIntegrity(KycDocument $document): void
+    {
+        abort_unless($document->storage_disk === 'local'
+            && str_starts_with($document->storage_path, 'kyc/'), 422, 'KYC evidence is not on the expected private storage.');
+        try {
+            $stream = Storage::disk('local')->readStream($document->storage_path);
+            if (!is_resource($stream)) {
+                throw new \RuntimeException('Document unavailable.');
+            }
+            try {
+                $hash = hash_init('sha256');
+                $bytes = hash_update_stream($hash, $stream);
+                $digest = hash_final($hash);
+            } finally {
+                fclose($stream);
+            }
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['kyc' => 'KYC evidence could not be read. Reject and request a fresh submission if necessary.']);
+        }
+        abort_unless($bytes === (int) $document->file_size
+            && hash_equals((string) $document->sha256, $digest), 422, 'KYC evidence integrity check failed.');
     }
 
     private function audit(

@@ -57,3 +57,14 @@ Route::middleware(['web', 'auth', 'verified', 'role:customer', 'is_active',
         Route::patch('/{draft}/decline', [\App\Http\Controllers\Customer\AssistedEnrollmentController::class, 'decline'])
             ->middleware('throttle:10,1')->name('decline');
     });
+
+
+// Assisted KYC uses the normal private document store and review queue.
+Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_change',
+    \App\Http\Middleware\EnsureAdministrativeAreaAccess::class,
+    'permission:customers.onboard', 'permission:kyc.submit-assisted', 'password.confirm'])
+    ->prefix('admin/onboarding/customers/{customer}/kyc')->name('admin.onboarding.kyc.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\AssistedKycController::class, 'create'])->name('create');
+        Route::post('/', [\App\Http\Controllers\Admin\AssistedKycController::class, 'store'])
+            ->middleware('throttle:5,60')->name('store');
+    });

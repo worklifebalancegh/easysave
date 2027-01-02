@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use App\Models\AccountReview;
 use App\Models\KycReview;
+use App\Models\AssistedKycSubmission;
 use Illuminate\Validation\ValidationException;
 use App\Services\CustomerReviewService;
 use App\Services\Admin\CustomerOverviewService;
@@ -277,6 +278,7 @@ class CustomerController extends Controller implements HasMiddleware
 
         $documents = collect();
         $kycReviews = collect();
+        $assistedKyc = null;
 
         $customer->setRelation('accountReviews', collect());
 
@@ -294,6 +296,8 @@ class CustomerController extends Controller implements HasMiddleware
             && $actor->can('kyc.documents.view')
         ) {
 
+            $assistedKyc = AssistedKycSubmission::query()->with('recorder:id,name')
+                ->where('customer_profile_id', $profile->id)->find($profile->kyc_submission_id);
             $documents = $profile->kycDocuments()
                 ->where(
                     'submission_id',
@@ -315,7 +319,8 @@ class CustomerController extends Controller implements HasMiddleware
                 'customer',
                 'profile',
                 'documents',
-                'kycReviews'
+                'kycReviews',
+                'assistedKyc'
             ))
             ->header('Cache-Control', 'private, no-store');
     }

@@ -38,6 +38,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
       
       $exceptions->dontFlash([
+            'ghana_card_number',
+            'ghana_card_front',
+            'ghana_card_back',
+            'kyc_authorization',
             'account_identifier',
             'account_holder_name',
             'branch_name',

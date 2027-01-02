@@ -97,6 +97,10 @@
             {{ $profile->kyc_status }}
         </p>
 
+        @if($assisted)
+            <p class="mt-3 text-sm text-slate-600">This identity submission was recorded on your behalf by EasySaveGH staff. If you do not recognize it, contact EasySaveGH support.</p>
+        @endif
+
         @if($profile->kyc_status === 'rejected')
             <div class="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">
                 {{ $profile->kyc_rejection_reason ?? 'Your submission was not accepted.' }}
@@ -144,7 +148,6 @@
                     id="ghana_card_number"
                     type="text"
                     name="ghana_card_number"
-                    value="{{ old('ghana_card_number') }}"
                     placeholder="GHA-123456789-0"
                     autocomplete="off"
                     required

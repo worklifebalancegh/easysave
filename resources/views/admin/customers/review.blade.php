@@ -111,10 +111,7 @@
                 </div>
             </dl>
 
-            <p class="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
-                Identity-document review and KYC approval controls will be enabled
-                when secure document submission and verification are implemented.
-            </p>
+            <p class="mt-5 text-sm text-slate-500">Review pending identity submissions in the KYC document review section.</p>
         </section>
 
     </div>
@@ -192,7 +189,21 @@
             @if($profile && $profile->kyc_status === 'pending')
 
               @can('kyc.documents.view')
-
+                @if($assistedKyc)
+                    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                        <p class="font-semibold">Staff-assisted KYC</p>
+                        <p class="mt-1">Recorded by {{ $assistedKyc->recorder?->name ?? 'Officer #' . $assistedKyc->recorded_by }}.</p>
+                        <p class="mt-1 text-xs">Authorization recorded {{ $assistedKyc->authorization_recorded_at?->timezone('Africa/Accra')->format('d M Y H:i') }}. Review the signed authorization along with both Ghana Card images.</p>
+                    </div>
+                @else
+                    <p class="mt-3 text-xs text-slate-500">Customer self-service or legacy submission.</p>
+                @endif
+                @can('kyc.review')
+                    <div class="mt-4 rounded-xl bg-slate-50 p-4">
+                        <p class="text-xs text-slate-500">Submitted Ghana Card number (confidential)</p>
+                        <p class="mt-1 break-all text-sm font-semibold">{{ $profile->ghana_card_number ?? 'Not provided' }}</p>
+                    </div>
+                @endcan
                 <div class="mt-5 grid gap-3 sm:grid-cols-2">
 
                     @foreach($documents as $document)
@@ -219,6 +230,9 @@
                  @endcan
 
                 @can('kyc.review')
+                    @if($assistedKyc && (int) $assistedKyc->recorded_by === (int) auth()->id())
+                        <p class="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">You recorded this submission. A different authorized officer must review it.</p>
+                    @else
                     <div class="mt-6 grid gap-5 md:grid-cols-2">
 
                       @if(
@@ -243,7 +257,7 @@
                             </h3>
 
                             <p class="mt-2 text-xs text-slate-500">
-                                Only approve after completing the required identity verification procedure.
+                                Only approve after checking the Ghana Card details using your authorized verification procedure and, for assisted submissions, confirming the signed customer authorization.
                             </p>
 
                             <button
@@ -291,6 +305,7 @@
                       @endif
 
                     </div>
+                    @endif
                 @endcan
 
             @else
