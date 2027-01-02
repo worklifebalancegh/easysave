@@ -20,7 +20,7 @@
         @elseif($expired)
             <p class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Preview expired. Return to the reminder center and generate a new preview.</p>
         @else
-            <p class="mt-3 text-sm text-slate-600">Each SMS will be checked again against the latest outstanding amount, customer consent and confirmed phone. Changed records are skipped.</p>
+            <p class="mt-3 text-sm text-slate-600">Each SMS will be checked again against the latest outstanding amount, customer consent and confirmed phone. Changed records are skipped. The greeting uses Ghana time when the message is sent.</p>
             <form method="POST" action="{{ route('admin.savings-reminders.send', $record->id) }}" class="mt-4 space-y-3">
                 @csrf
                 <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="confirm" value="1" required class="mt-1 rounded border-slate-300">I reviewed these recipients and messages and authorize this {{ $record->dry_run ? 'simulation' : 'live send' }}.</label>
@@ -31,12 +31,16 @@
     <section class="overflow-hidden rounded-xl border bg-white">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 text-xs text-slate-600"><tr><th class="p-3">Recipient</th><th class="p-3">Message preview</th><th class="p-3">Status</th></tr></thead>
+                <thead class="bg-slate-50 text-xs text-slate-600"><tr><th class="p-3">Recipient</th><th class="p-3">{{ $record->confirmed_at ? 'Reminder amount (GHS)' : 'Message preview' }}</th><th class="p-3">Status</th></tr></thead>
                 <tbody class="divide-y">
                     @foreach($rows as $row)
                         <tr>
                             <td class="p-3 align-top"><p class="font-semibold">{{ $row->name }}</p><p class="text-xs text-slate-500">***{{ $row->phone_last_four }}</p></td>
-                            <td class="max-w-md p-3 align-top text-slate-700">{{ \App\Services\Communication\ManualSavingsReminderService::message($record->mode, (string) $row->amount) }}</td>
+                            <td class="max-w-md p-3 align-top text-slate-700">@if($record->confirmed_at)
+                                    {{ $row->amount }}
+                                @else
+                                    {{ \App\Services\Communication\ManualSavingsReminderService::message($record->mode, (string) $row->amount, $row->name) }}
+                                @endif</td>
                             <td class="p-3 align-top"><p class="font-semibold">{{ ucfirst($row->status) }}</p>@if($row->detail)<p class="mt-1 text-xs text-slate-500">{{ $row->detail }}</p>@endif @if($row->provider_ref)<p class="mt-1 break-all text-xs text-slate-500">Ref: {{ $row->provider_ref }}</p>@endif</td>
                         </tr>
                     @endforeach

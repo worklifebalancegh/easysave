@@ -70,7 +70,7 @@ class SendManualSavingsReminder implements ShouldQueue
                 $this->finish('simulated', 'Dry run; no network request or SMS.'); return;
             }
             $result = app(ArkeselSmsGateway::class)->send(
-                $current['phone'], $service->message($batch->mode, $current['amount'])
+                $current['phone'], $service->message($batch->mode, $current['amount'], $user->name)
             );
             $this->finish($result['status'], $result['detail'], $result['ref']);
         } catch (Throwable) {

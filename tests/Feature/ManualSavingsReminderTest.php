@@ -21,8 +21,46 @@ class ManualSavingsReminderTest extends TestCase
 
     public function test_messages_distinguish_due_amount_from_future_target(): void
     {
-        $this->assertStringContainsString('GHS 125.50 in scheduled savings contributions is due', ManualSavingsReminderService::message('due', '125.50'));
-        $this->assertStringContainsString('GHS 125.50 remains on eligible savings plans', ManualSavingsReminderService::message('remaining', '125.50'));
+        $morning = new \DateTimeImmutable('2027-01-02T08:30:00+00:00');
+        $afternoon = new \DateTimeImmutable('2027-01-02T14:00:00+00:00');
+        $this->assertSame(
+            'Good morning, Ama! GHS 125.50 is due on your savings. Please make a deposit. If already paid, thank you! - EasySaveGH',
+            ManualSavingsReminderService::message('due', '125.50', 'Ama Mensah', $morning)
+        );
+        $this->assertSame(
+            'Good afternoon, Kwame! GHS 2,450 left to reach your savings goal. Keep saving! - EasySaveGH',
+            ManualSavingsReminderService::message('remaining', '2450.00', 'Kwame Asante', $afternoon)
+        );
+    }
+
+    public function test_greetings_use_ghana_time_and_change_at_correct_boundaries(): void
+    {
+        foreach ([
+            ['2027-01-02T11:59:00+00:00', 'Good morning'],
+            ['2027-01-02T12:00:00+00:00', 'Good afternoon'],
+            ['2027-01-02T17:59:00+00:00', 'Good afternoon'],
+            ['2027-01-02T18:00:00+00:00', 'Good evening'],
+            ['2027-01-02T20:00:00+02:00', 'Good evening'],
+            ['2027-01-02T14:00:00+03:00', 'Good morning'],
+        ] as [$time, $greeting]) {
+            $this->assertStringStartsWith($greeting . ', Kofi!',
+                ManualSavingsReminderService::message('due', '50.00', 'Kofi Owusu', new \DateTimeImmutable($time)));
+        }
+    }
+
+    public function test_names_are_optional_and_reminders_remain_short(): void
+    {
+        $time = new \DateTimeImmutable('2027-01-02T18:00:00+00:00');
+        $this->assertStringStartsWith('Good evening, Ama!',
+            ManualSavingsReminderService::message('due', '50.00', 'Mrs. Ama Mensah', $time));
+        $this->assertStringStartsWith('Good evening!',
+            ManualSavingsReminderService::message('due', '50.00', null, $time));
+        $this->assertStringStartsWith("Good evening, O'Brien!",
+            ManualSavingsReminderService::message('due', '50.00', "O'Brien Mensah", $time));
+
+        $long = ManualSavingsReminderService::message('due', '9999999999999999.99', str_repeat('A', 24), new \DateTimeImmutable('2027-01-02T14:00:00+00:00'));
+        $this->assertLessThanOrEqual(160, strlen($long));
+        $this->assertMatchesRegularExpression('/^[\x20-\x7E]+$/D', $long);
     }
 
     public function test_dry_run_gateway_cannot_contact_arkesel(): void

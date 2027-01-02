@@ -5,6 +5,9 @@ namespace App\Services\Communication;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use DateTimeInterface;
+use Carbon\CarbonImmutable;
 
 class ManualSavingsReminderService
 {
@@ -88,10 +91,42 @@ class ManualSavingsReminderService
             'contact_id' => $confirmed ? $contact->id : null, 'reason' => $reason];
     }
 
-    public static function message(string $mode, string $amount): string
-    {
+    public static function message(
+        string $mode,
+        string $amount,
+        ?string $customerName = null,
+        ?DateTimeInterface $at = null
+    ): string {
+        // Use Ghana time, not the queue server's local timezone.
+        $localTime = $at
+            ? CarbonImmutable::instance($at)->setTimezone('Africa/Accra')
+            : CarbonImmutable::now('Africa/Accra');
+
+        $greeting = match (true) {
+            $localTime->hour < 12 => 'Good morning',
+            $localTime->hour < 18 => 'Good afternoon',
+            default => 'Good evening',
+        };
+
+        // The customer account stores a full name. Use its first usable
+        // word, ignoring common titles. ASCII keeps normal SMS concise.
+        $name = trim(Str::ascii((string) $customerName));
+        $name = preg_replace('/^(?:(?:mr|mrs|ms|miss|dr|prof|rev|hon)\.?\s+)+/i', '', $name);
+        $firstName = preg_split('/\s+/', $name, 2)[0] ?? '';
+        if (strlen($firstName) > 24 || !preg_match("/^[A-Za-z]+(?:['-][A-Za-z]+)*$/D", $firstName)) {
+            $firstName = '';
+        }
+        if ($firstName !== '') {
+            $greeting .= ', ' . $firstName;
+        }
+
+        // Format the decimal string without converting money to a float.
+        [$whole, $fraction] = array_pad(explode('.', $amount, 2), 2, '00');
+        $whole = preg_replace('/\B(?=(\d{3})+(?!\d))/', ',', $whole);
+        $displayAmount = $whole . ($fraction === '00' ? '' : '.' . $fraction);
+
         return $mode === 'due'
-            ? "EasySaveGH: GHS $amount in scheduled savings contributions is due. Please deposit. Ignore if already paid. Check your account."
-            : "EasySaveGH: GHS $amount remains on eligible savings plans. Please make your next deposit. Ignore if already paid.";
+            ? "$greeting! GHS $displayAmount is due on your savings. Please make a deposit. If already paid, thank you! - EasySaveGH"
+            : "$greeting! GHS $displayAmount left to reach your savings goal. Keep saving! - EasySaveGH";
     }
 }
