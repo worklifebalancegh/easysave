@@ -56,6 +56,7 @@ class StaffAccess
             ['Management Dashboard','admin.dashboard','admin.dashboard.view'],
             ['Customers','admin.customers.index','customers.view'],
             ['Onboarding center','admin.onboarding.index','customers.onboard'],
+            ['SMS reminders','admin.savings-reminders.index','savings-reminders.send'],
             ['Savings Operations','admin.savings-operations.index','savings-challenges.view'],
             ['Payments','admin.payments.index','payments.view'],
             ['Record customer payment','admin.payments.record.index','payments.record'],

@@ -68,3 +68,14 @@ Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_chang
         Route::post('/', [\App\Http\Controllers\Admin\AssistedKycController::class, 'store'])
             ->middleware('throttle:5,60')->name('store');
     });
+
+// Manual SMS reminders only; no scheduled sends or financial posting.
+Route::middleware(['web', 'auth', 'verified', 'is_active', 'force_password_change',
+    \App\Http\Middleware\EnsureAdministrativeAreaAccess::class, 'permission:savings-reminders.send', 'password.confirm'])
+    ->prefix('admin/savings-reminders')->name('admin.savings-reminders.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\SavingsReminderController::class, 'index'])->name('index');
+        Route::get('/batches/{batch}', [\App\Http\Controllers\Admin\SavingsReminderController::class, 'show'])->name('show');
+        Route::post('/preview', [\App\Http\Controllers\Admin\SavingsReminderController::class, 'preview'])->middleware('throttle:20,1')->name('preview');
+        Route::post('/batches/{batch}/send', [\App\Http\Controllers\Admin\SavingsReminderController::class, 'send'])->middleware('throttle:20,1')->name('send');
+        Route::post('/customers/{customer}/confirm-phone', [\App\Http\Controllers\Admin\SavingsReminderController::class, 'confirmPhone'])->middleware('throttle:20,1')->name('confirm-phone');
+    });

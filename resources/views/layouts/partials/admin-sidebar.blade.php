@@ -33,6 +33,7 @@
             'Savings & payments' => [
                 $navItem('Savings products', 'admin.savings-products.index', 'savings-products.manage', ['admin.savings-products.*', 'admin.savings-agreements.*']),
                 $navItem('Savings challenges', 'admin.savings-challenges.index', 'savings-challenges.view', ['admin.savings-challenges.*', 'admin.savings-maturity.*']),
+                $navItem('SMS reminders', 'admin.savings-reminders.index', 'savings-reminders.send'),
                 $navItem('Savings operations', 'admin.savings-operations.index', 'savings-challenges.view'),
                 $navItem('Customer payments', 'admin.payments.index', 'payments.view'),
                 $navItem('Record customer payment', 'admin.payments.record.index', 'payments.record'),

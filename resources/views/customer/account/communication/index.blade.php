@@ -215,7 +215,11 @@
                                     <p class="mt-1 text-xs
                                               text-slate-500">
 
-                                        Preference saved for future delivery. Automated delivery through this channel is not included in this phase.
+                                        @if($category === 'savings_reminders' && $channel === 'sms')
+                                            Staff may manually send savings reminders, including outstanding amounts, to your privately controlled registered phone after confirming ownership. You can withdraw consent here at any time.
+                                        @else
+                                            Preference saved for future delivery. Automated delivery through this channel is not included in this phase.
+                                        @endif
 
                                     </p>
 

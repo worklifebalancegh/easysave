@@ -4,6 +4,7 @@
 // permissions are inspected, not silently overwritten.
 return [
     'roles' => [
+        'sms_reminder_officer' => ['savings-reminders.send'],
         'customer_onboarding_officer' => ['customers.onboard','kyc.submit-assisted'],
         'customer_service_officer' => ['customers.view','customers.approve','customers.reject','kyc.view','kyc.review','kyc.documents.view','customers.history.view'],
         'savings_officer' => ['savings-challenges.view','savings-challenges.activate','savings-challenges.reject'],
@@ -30,6 +31,12 @@ return [
         'finance.ledger.view','finance.customer-balances.view','finance.reconciliation.view',
     ],
     'core_routes' => [
+        'admin.savings-reminders.index' => ['savings-reminders.send'],
+        'admin.savings-reminders.preview' => ['savings-reminders.send'],
+        'admin.savings-reminders.show' => ['savings-reminders.send'],
+        'admin.savings-reminders.send' => ['savings-reminders.send'],
+        'admin.savings-reminders.confirm-phone' => ['savings-reminders.send'],
+
         'admin.onboarding.kyc.create' => ['customers.onboard','kyc.submit-assisted'],
         'admin.onboarding.kyc.store' => ['customers.onboard','kyc.submit-assisted'],
         'admin.onboarding.index' => ['customers.onboard'],
